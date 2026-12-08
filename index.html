@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f4c3f">
+<title>আমার সংগ্রহ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <h1>আমার সংগ্রহ</h1>
+    <button class="icon-btn" id="openSettings" aria-label="সেটিংস">⚙</button>
+  </div>
+  <input type="search" id="search" placeholder="লেখা খুঁজুন…" aria-label="সার্চ">
+  <div class="chips" id="chips"></div>
+</header>
+<main id="list" class="list"></main>
+<button class="fab" id="addBtn" aria-label="নতুন লেখা">＋</button>
+
+<div class="sheet-wrap" id="editorWrap" hidden>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="editorTitle">নতুন লেখা</h2>
+      <button class="icon-btn" data-close="editorWrap">✕</button>
+    </div>
+    <input id="fTitle" type="text" placeholder="শিরোনাম" maxlength="120">
+    <select id="fCat" aria-label="ক্যাটাগরি"></select>
+    <textarea id="fBody" placeholder="এখানে লিখুন…" rows="9"></textarea>
+    <div class="row">
+      <button class="btn ghost" id="delBtn">মুছে ফেলুন</button>
+      <button class="btn" id="saveBtn">সংরক্ষণ করুন</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="settingsWrap" hidden>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>সেটিংস</h2>
+      <button class="icon-btn" data-close="settingsWrap">✕</button>
+    </div>
+    <h3>ক্যাটাগরি</h3>
+    <div class="row">
+      <input id="newCat" type="text" placeholder="নতুন ক্যাটাগরির নাম" maxlength="30">
+      <button class="btn" id="addCat">যোগ করুন</button>
+    </div>
+    <ul class="cat-list" id="catList"></ul>
+    <h3>ব্যাকআপ ও রিস্টোর</h3>
+    <p class="hint">সব লেখা আপনার ফোনেই থাকে। নিরাপত্তার জন্য মাঝে মাঝে ব্যাকআপ নিয়ে রাখুন।</p>
+    <div class="row wrap">
+      <button class="btn" id="backupBtn">ব্যাকআপ ফাইল নামান</button>
+      <button class="btn ghost" id="copyBtn">ব্যাকআপ কপি করুন</button>
+    </div>
+    <div class="row wrap">
+      <button class="btn ghost" id="restoreBtn">ফাইল থেকে রিস্টোর</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+    <textarea id="pasteBox" rows="3" placeholder="কপি করা ব্যাকআপ এখানে পেস্ট করুন"></textarea>
+    <button class="btn ghost" id="pasteRestore">পেস্ট করা ব্যাকআপ রিস্টোর করুন</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="script.js"></script>
+</body>
+      </html>
+      
