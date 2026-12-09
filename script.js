@@ -793,40 +793,13 @@ $("addCat").addEventListener("click", () => {
 
   if (data.cats.includes(name) ||
       PERMANENT_CATEGORIES.includes(name)) {
-    /* =====================================
-   সাহিত্য ব্যক্তিত্ব
-===================================== */
-
-const literaryPeople = [
-  {
-    id: "self",
-    name: "আমার পরিচয়",
-    subtitle: "নিজের কথা ও নিজের লেখা",
-    icon: "✒",
-    description: "এখানে নিজের পরিচয়, জীবনী এবং নির্বাচিত লেখাগুলো সাজিয়ে রাখতে পারবেন।"
-  },
-  {
-    id: "nazrul",
-    name: "কাজী নজরুল ইসলাম",
-    subtitle: "বিদ্রোহী কবি",
-    icon: "📖",
-    description: "বাংলা সাহিত্যের অন্যতম প্রধান কবি, সংগীতজ্ঞ ও সাহিত্যিক।"
-  },
-  {
-    id: "hadi",
-    name: "শহীদ শরীফ ওসমান হাদি",
-    subtitle: "স্মৃতি ও নির্বাচিত লেখা",
-    icon: "🖋",
-    description: "তাঁর সম্পর্কে তথ্য, স্মৃতিচারণ ও সংরক্ষিত লেখা এখানে সাজিয়ে রাখতে পারবেন।"
-  }
-];
-
 function renderLiterary() {
   const term = search.value.trim().toLowerCase();
 
   const people = literaryPeople.filter(person =>
-    `${person.name} ${person.subtitle} ${person.description}`
-      .toLowerCase().includes(term)
+    `${person.name} ${person.subtitle} ${person.description} ${person.searchText}`
+      .toLowerCase()
+      .includes(term)
   );
 
   list.innerHTML = `
@@ -838,11 +811,11 @@ function renderLiterary() {
     ${people.map(person => `
       <article class="note-card person-card"
         data-person="${person.id}">
-        <div class="row" style="margin-top:0">
-          <strong style="font-size:25px">${person.icon}</strong>
+        <div class="row">
+          <div style="font-size:28px">${person.icon}</div>
           <div>
             <h3>${escapeHTML(person.name)}</h3>
-            <span class="hint">${escapeHTML(person.subtitle)}</span>
+            <p>${escapeHTML(person.subtitle)}</p>
           </div>
         </div>
         <p>${escapeHTML(person.description)}</p>
@@ -861,7 +834,7 @@ function renderLiterary() {
 }
 
 function openPerson(id) {
-  const person = literaryPeople.find(item => item.id === id);
+  const person = literaryPeople.find(p => p.id === id);
   if (!person) return;
 
   const notes = data.notes.filter(note =>
@@ -895,23 +868,16 @@ function openPerson(id) {
   $("addPersonNote").addEventListener("click", () => {
     openEditor();
     $("fTitle").value = `[${id}] `;
+    populateCategorySelect("সাহিত্য ব্যক্তিত্ব");
     $("fCat").value = "সাহিত্য ব্যক্তিত্ব";
   });
 
   attachNoteEvents();
 }
 
-/* =====================================
-   সাইমুম গ্যালারি
-===================================== */
-
 function renderSaimum() {
   renderNotes();
 }
-
-/* =====================================
-   বর্তমান পেজ
-===================================== */
 
 function renderCurrentPage() {
   if (currentPage === "literary") {
@@ -923,16 +889,16 @@ function renderCurrentPage() {
   }
 }
 
-/* =====================================
-   সেটিংস
-===================================== */
+/* SETTINGS */
 
 $("openSettings").addEventListener("click", () => {
   closeAllSheets();
   renderSettingsCategories();
+
   $("backupDate").textContent = data.lastBackup
     ? "সর্বশেষ ব্যাকআপ: " + formatDate(data.lastBackup)
     : "সর্বশেষ ব্যাকআপ: এখনো নেওয়া হয়নি";
+
   settingsWrap.hidden = false;
 });
 
@@ -944,7 +910,7 @@ function renderSettingsCategories() {
       <li>
         <span>${escapeHTML(cat)}</span>
         ${permanent
-          ? `<small>স্থায়ী</small>`
+          ? "<small>স্থায়ী</small>"
           : `<button class="danger-btn"
               data-setting-remove="${escapeHTML(cat)}">মুছুন</button>`
         }
@@ -961,43 +927,25 @@ function renderSettingsCategories() {
     });
 }
 
-/* =====================================
-   থিম ও পড়ার মোড
-===================================== */
-
-$("themeSelect").addEventListener("change", () => {
-  data.theme = $("themeSelect").value;
-  saveData();
-  applyTheme();
-});
-
-$("readingToggle").addEventListener("change", () => {
-  data.readingMode = $("readingToggle").checked;
-  saveData();
-  applyTheme();
-});
-
-/* =====================================
-   ব্যাকআপ
-===================================== */
+/* BACKUP */
 
 function makeBackup() {
   return {
     app: "আমার সংগ্রহ",
     version: 1,
     exportedAt: new Date().toISOString(),
-    data
+    data: data
   };
 }
 
-function downloadBackup() {
+$("backupBtn").addEventListener("click", () => {
   data.lastBackup = new Date().toISOString();
   saveData();
 
-  const json = JSON.stringify(makeBackup(), null, 2);
-  const blob = new Blob([json], {
-    type: "application/json"
-  });
+  const blob = new Blob(
+    [JSON.stringify(makeBackup(), null, 2)],
+    { type: "application/json" }
+  );
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -1014,9 +962,7 @@ function downloadBackup() {
     "সর্বশেষ ব্যাকআপ: " + formatDate(data.lastBackup);
 
   showToast("ব্যাকআপ তৈরি হয়েছে।");
-}
-
-$("backupBtn").addEventListener("click", downloadBackup);
+});
 
 $("copyBtn").addEventListener("click", async () => {
   const json = JSON.stringify(makeBackup(), null, 2);
@@ -1027,13 +973,11 @@ $("copyBtn").addEventListener("click", async () => {
   } catch (error) {
     $("pasteBox").value = json;
     $("pasteBox").focus();
-    showToast("ব্যাকআপটি নিচের ঘরে দেওয়া হয়েছে।");
+    showToast("ব্যাকআপ নিচের ঘরে দেওয়া হয়েছে।");
   }
 });
 
-/* =====================================
-   রিস্টোর
-===================================== */
+/* RESTORE */
 
 function restoreBackup(jsonText) {
   let parsed;
@@ -1041,14 +985,14 @@ function restoreBackup(jsonText) {
   try {
     parsed = JSON.parse(jsonText);
   } catch (error) {
-    showToast("ব্যাকআপ ফাইলটি সঠিক JSON নয়।");
+    showToast("ব্যাকআপ ফাইল সঠিক নয়।");
     return;
   }
 
   const restored = parsed.data || parsed;
 
   if (!restored || !Array.isArray(restored.notes)) {
-    showToast("ব্যাকআপে প্রয়োজনীয় তথ্য পাওয়া যায়নি।");
+    showToast("ব্যাকআপে প্রয়োজনীয় তথ্য নেই।");
     return;
   }
 
@@ -1057,7 +1001,7 @@ function restoreBackup(jsonText) {
   }
 
   if ($("restoreMode").value === "merge") {
-    const existingIds = new Set(data.notes.map(note => note.id));
+    const existingIds = new Set(data.notes.map(n => n.id));
 
     restored.notes.forEach(note => {
       if (!existingIds.has(note.id)) {
@@ -1065,11 +1009,11 @@ function restoreBackup(jsonText) {
       }
     });
 
-    const categories = Array.isArray(restored.cats)
-      ? restored.cats
-      : [];
-
-    data.cats = [...new Set([...data.cats, ...categories])];
+    if (Array.isArray(restored.cats)) {
+      data.cats = [
+        ...new Set([...data.cats, ...restored.cats])
+      ];
+    }
   } else {
     data.notes = restored.notes;
     data.cats = Array.isArray(restored.cats)
@@ -1088,7 +1032,7 @@ function restoreBackup(jsonText) {
   renderCurrentPage();
   renderSettingsCategories();
 
-  showToast("ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে।");
+  showToast("ব্যাকআপ ফিরিয়ে আনা হয়েছে।");
 }
 
 $("restoreBtn").addEventListener("click", () => {
@@ -1100,8 +1044,7 @@ $("restoreFile").addEventListener("change", async event => {
   if (!file) return;
 
   try {
-    const text = await file.text();
-    restoreBackup(text);
+    restoreBackup(await file.text());
   } catch (error) {
     showToast("ফাইল পড়তে সমস্যা হয়েছে।");
   }
@@ -1110,19 +1053,17 @@ $("restoreFile").addEventListener("change", async event => {
 });
 
 $("pasteRestore").addEventListener("click", () => {
-  const text = $("pasteBox").value.trim();
+  const json = $("pasteBox").value.trim();
 
-  if (!text) {
-    showToast("আগে JSON ব্যাকআপ পেস্ট করুন।");
+  if (!json) {
+    showToast("আগে ব্যাকআপ পেস্ট করুন।");
     return;
   }
 
-  restoreBackup(text);
+  restoreBackup(json);
 });
 
-/* =====================================
-   অ্যাপ চালু
-===================================== */
+/* APP START */
 
 function initializeApp() {
   PERMANENT_CATEGORIES.forEach(cat => {
@@ -1132,14 +1073,11 @@ function initializeApp() {
   });
 
   saveData();
-
   applyTheme();
   populateCategorySelect();
   renderNotes();
-
-  $("addBtn").hidden = false;
   closeAllSheets();
 }
 
 initializeApp();
-   
+     
