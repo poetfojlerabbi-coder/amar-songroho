@@ -1,68 +1,195 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f4c3f">
+<meta name="theme-color" content="#174b3d">
 <title>আমার সংগ্রহ</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
 <header class="top">
   <div class="top-row">
+    <button class="icon-btn" id="menuBtn" aria-label="মেনু">☰</button>
     <h1>আমার সংগ্রহ</h1>
     <button class="icon-btn" id="openSettings" aria-label="সেটিংস">⚙</button>
   </div>
-  <input type="search" id="search" placeholder="লেখা খুঁজুন…" aria-label="সার্চ">
+  <input type="search" id="search" placeholder="লেখা খুঁজুন…">
   <div class="chips" id="chips"></div>
 </header>
+
+<!-- বাম পাশের মেনু -->
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-brand">
+    <div class="brand-mark">আ</div>
+    <div>
+      <strong>আমার সংগ্রহ</strong>
+      <small>ব্যক্তিগত ডিজিটাল লাইব্রেরি</small>
+    </div>
+    <button class="icon-btn" id="closeDrawer">✕</button>
+  </div>
+
+  <nav class="drawer-nav">
+    <button data-page="home" class="drawer-link active">⌂ হোম</button>
+    <button data-page="favorites" class="drawer-link">♡ পছন্দের</button>
+    <button data-page="categories" class="drawer-link">▤ ক্যাটাগরি</button>
+    <div class="drawer-divider"></div>
+    <button data-page="literary" class="drawer-link special">
+      ✒ সাহিত্য ব্যক্তিত্ব <small>স্থায়ী</small>
+    </button>
+    <button data-page="saimum" class="drawer-link special">
+      ♫ সাইমুম গ্যালারি <small>স্থায়ী</small>
+    </button>
+  </nav>
+  <div class="drawer-foot">আপনার লেখা, আপনার সংগ্রহ।</div>
+</aside>
+
 <main id="list" class="list"></main>
+
 <button class="fab" id="addBtn" aria-label="নতুন লেখা">＋</button>
 
+<!-- নিচের নেভিগেশন -->
+<nav class="bottom-nav">
+  <button data-page="home" class="bottom-link active">⌂<small>হোম</small></button>
+  <button data-page="favorites" class="bottom-link">♡<small>পছন্দের</small></button>
+  <button data-page="categories" class="bottom-link">▤<small>ক্যাটাগরি</small></button>
+  <button data-page="saimum" class="bottom-link">♫<small>গ্যালারি</small></button>
+</nav>
+
+<!-- লেখা যোগ ও সম্পাদনা -->
 <div class="sheet-wrap" id="editorWrap" hidden>
   <div class="sheet">
     <div class="sheet-head">
-      <h2 id="editorTitle">নতুন লেখা</h2>
-      <button class="icon-btn" data-close="editorWrap">✕</button>
+      <div>
+        <small class="eyebrow">আপনার সংগ্রহ</small>
+        <h2 id="editorTitle">নতুন লেখা</h2>
+      </div>
+      <button class="icon-btn close-btn" data-close="editorWrap">✕</button>
     </div>
-    <input id="fTitle" type="text" placeholder="শিরোনাম" maxlength="120">
-    <select id="fCat" aria-label="ক্যাটাগরি"></select>
-    <textarea id="fBody" placeholder="এখানে লিখুন…" rows="9"></textarea>
+
+    <label for="fTitle">শিরোনাম</label>
+    <input id="fTitle" type="text" placeholder="শিরোনাম লিখুন" maxlength="120">
+
+    <label for="fCat">ক্যাটাগরি</label>
+    <select id="fCat"></select>
+
+    <label for="fBody">লেখা</label>
+    <textarea id="fBody" placeholder="এখানে লিখুন…" rows="10"></textarea>
+
     <div class="row">
-      <button class="btn ghost" id="delBtn">মুছে ফেলুন</button>
+      <button class="btn ghost" id="cancelEdit">বাতিল</button>
       <button class="btn" id="saveBtn">সংরক্ষণ করুন</button>
     </div>
   </div>
 </div>
 
+<!-- লেখা পড়ার পেজ -->
+<div class="sheet-wrap" id="readerWrap" hidden>
+  <div class="sheet reader-sheet">
+    <div class="sheet-head">
+      <div>
+        <small class="eyebrow" id="readerCat">সংগ্রহ</small>
+        <h2 id="readerTitle">শিরোনাম</h2>
+      </div>
+      <button class="icon-btn close-btn" data-close="readerWrap">✕</button>
+    </div>
+
+    <div class="reader-meta" id="readerDate"></div>
+    <article class="reader-body" id="readerBody"></article>
+
+    <div class="row reader-actions">
+      <button class="btn ghost" id="readerFav">♡ পছন্দ</button>
+      <button class="btn ghost" id="readerEdit">সম্পাদনা</button>
+      <button class="danger-btn" id="readerDelete">মুছুন</button>
+    </div>
+  </div>
+</div>
+
+<!-- সেটিংস -->
 <div class="sheet-wrap" id="settingsWrap" hidden>
   <div class="sheet">
     <div class="sheet-head">
-      <h2>সেটিংস</h2>
-      <button class="icon-btn" data-close="settingsWrap">✕</button>
+      <div>
+        <small class="eyebrow">ব্যক্তিগত পছন্দ</small>
+        <h2>সেটিংস</h2>
+      </div>
+      <button class="icon-btn close-btn" data-close="settingsWrap">✕</button>
     </div>
-    <h3>ক্যাটাগরি</h3>
+
+    <h3>দেখার ধরন</h3>
+
+    <div class="setting-row">
+      <div>
+        <strong>থিম</strong>
+        <small>দিন বা রাতের উপযোগী রং</small>
+      </div>
+      <select id="themeSelect">
+        <option value="light">Light Mode</option>
+        <option value="dark">Dark Mode</option>
+        <option value="system">System Default</option>
+      </select>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <strong>পড়ার মোড</strong>
+        <small>আরামদায়কভাবে লেখা পড়ুন</small>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="readingToggle">
+        <span></span>
+      </label>
+    </div>
+
+    <h3>ক্যাটাগরি পরিচালনা</h3>
     <div class="row">
       <input id="newCat" type="text" placeholder="নতুন ক্যাটাগরির নাম" maxlength="30">
       <button class="btn" id="addCat">যোগ করুন</button>
     </div>
     <ul class="cat-list" id="catList"></ul>
+
     <h3>ব্যাকআপ ও রিস্টোর</h3>
-    <p class="hint">সব লেখা আপনার ফোনেই থাকে। নিরাপত্তার জন্য মাঝে মাঝে ব্যাকআপ নিয়ে রাখুন।</p>
+    <p class="hint">আপনার তথ্য ফোনেই থাকবে। নিরাপদ স্থানে JSON ব্যাকআপ রাখুন।</p>
+
+    <p class="backup-date" id="backupDate">
+      সর্বশেষ ব্যাকআপ: এখনো নেওয়া হয়নি
+    </p>
+
     <div class="row wrap">
-      <button class="btn" id="backupBtn">ব্যাকআপ ফাইল নামান</button>
-      <button class="btn ghost" id="copyBtn">ব্যাকআপ কপি করুন</button>
+      <button class="btn" id="backupBtn">JSON ব্যাকআপ নিন</button>
+      <button class="btn ghost" id="copyBtn">ব্যাকআপ কপি</button>
     </div>
+
     <div class="row wrap">
-      <button class="btn ghost" id="restoreBtn">ফাইল থেকে রিস্টোর</button>
+      <button class="btn ghost" id="restoreBtn">JSON ফাইল থেকে ফিরিয়ে আনুন</button>
       <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     </div>
-    <textarea id="pasteBox" rows="3" placeholder="কপি করা ব্যাকআপ এখানে পেস্ট করুন"></textarea>
-    <button class="btn ghost" id="pasteRestore">পেস্ট করা ব্যাকআপ রিস্টোর করুন</button>
+
+    <label for="restoreMode">রিস্টোরের ধরন</label>
+    <select id="restoreMode">
+      <option value="replace">বর্তমান তথ্য প্রতিস্থাপন</option>
+      <option value="merge">বর্তমান তথ্যের সঙ্গে যোগ</option>
+    </select>
+
+    <textarea id="pasteBox" rows="3" placeholder="JSON ব্যাকআপ এখানে পেস্ট করুন"></textarea>
+    <button class="btn ghost full" id="pasteRestore">পেস্ট করা ব্যাকআপ রিস্টোর করুন</button>
+
+    <p class="hint">
+      সাহিত্য ব্যক্তিত্ব ও সাইমুম গ্যালারি স্থায়ী বিভাগ।
+      সাধারণ ডিলিট অপশন দিয়ে সরানো যাবে না।
+    </p>
   </div>
 </div>
-<div class="toast" id="toast" role="status"></div>
+
+<!-- Undo সহ বার্তা -->
+<div class="toast" id="toast" role="status">
+  <span id="toastText"></span>
+  <button id="undoBtn" hidden>ফিরিয়ে আনুন</button>
+</div>
+
 <script src="script.js"></script>
 </body>
-      </html>
-      
+</html>
