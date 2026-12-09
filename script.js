@@ -1,1083 +1,533 @@
 "use strict";
 
-/* =====================================
-   আমার সংগ্রহ
-   ব্যক্তিগত অফলাইন লেখা সংরক্ষণ অ্যাপ
-===================================== */
+/* =====================================================
+   আমার সংগ্রহ — ব্যক্তিগত অফলাইন লেখা সংরক্ষণ অ্যাপ
+   Storage Key: amar-songroho-v1 (অপরিবর্তিত)
+===================================================== */
+(() => {
+  const STORAGE_KEY = "amar-songroho-v1";
+  const ALL = "সব";
+  const LITERARY = "সাহিত্য ব্যক্তিত্ব";
+  const SAIMUM = "সাইমুম গ্যালারি";
+  const FALLBACK_CAT = "অন্যান্য";
+  const PERMANENT = [LITERARY, SAIMUM];
+  const DEFAULT_CATS = ["কবিতা", "গল্প", "ব্যক্তিগত", "ইসলামিক", FALLBACK_CAT, LITERARY, SAIMUM];
+  const THEMES = ["light", "dark", "system"];
 
-const STORAGE_KEY = "amar-songroho-v1";
+  /* ---------- DOM ---------- */
+  const $ = id => document.getElementById(id);
+  const list = $("list"), search = $("search"), chips = $("chips");
+  const editorWrap = $("editorWrap"), readerWrap = $("readerWrap"), settingsWrap = $("settingsWrap");
+  const drawer = $("drawer"), drawerBackdrop = $("drawerBackdrop");
+  const toastEl = $("toast"), undoBtn = $("undoBtn");
+  const sheets = [editorWrap, readerWrap, settingsWrap];
 
-const DEFAULT_CATEGORIES = [
-  "কবিতা",
-  "গল্প",
-  "ব্যক্তিগত",
-  "ইসলামিক",
-  "অন্যান্য",
-  "সাইমুম গ্যালারি"
-];
-
-const PERMANENT_CATEGORIES = [
-  "সাহিত্য ব্যক্তিত্ব",
-  "সাইমুম গ্যালারি"
-];
-
-let data = loadData();
-let currentPage = "home";
-let activeCategory = "সব";
-let editingId = null;
-let readingId = null;
-let undoData = null;
-let toastTimer = null;
-
-/* =====================================
-   DOM
-===================================== */
-
-const $ = id => document.getElementById(id);
-
-const list = $("list");
-const search = $("search");
-const chips = $("chips");
-const editorWrap = $("editorWrap");
-const readerWrap = $("readerWrap");
-const settingsWrap = $("settingsWrap");
-const drawer = $("drawer");
-const drawerBackdrop = $("drawerBackdrop");
-
-/* =====================================
-   DATA
-===================================== */
-
-function loadData() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-
-    if (saved && Array.isArray(saved.notes)) {
-      return {
-        notes: saved.notes,
-        cats: Array.isArray(saved.cats)
-          ? saved.cats
-          : [...DEFAULT_CATEGORIES],
-        lastBackup: saved.lastBackup || null,
-        theme: saved.theme || "light",
-        readingMode: Boolean(saved.readingMode)
-      };
-    }
-  } catch (error) {
-    console.error("তথ্য পড়তে সমস্যা:", error);
-  }
-
-  return {
-    notes: [],
-    cats: [...DEFAULT_CATEGORIES],
-    lastBackup: null,
-    theme: "light",
-    readingMode: false
+  /* ---------- Helpers ---------- */
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nowISO = () => new Date().toISOString();
+  const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const validDate = v => v != null && v !== "" && !Number.isNaN(new Date(v).getTime());
+  const stamp = v => (validDate(v) ? new Date(v).getTime() : 0);
+  const bn = n => Number(n).toLocaleString("bn-BD");
+  const fmtDate = v => validDate(v)
+    ? new Date(v).toLocaleDateString("bn-BD", { year: "numeric", month: "short", day: "numeric" }) : "";
+  const fmtDateTime = v => validDate(v)
+    ? new Date(v).toLocaleString("bn-BD", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const shorten = (s, n = 28) => {
+    const t = String(s || "").trim() || "শিরোনামহীন";
+    return t.length > n ? t.slice(0, n) + "…" : t;
   };
-}
+  const sortNotes = notes => [...notes].sort((a, b) => stamp(b.updated) - stamp(a.updated));
 
-function saveData() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch (error) {
-    showToast("ফোনে জায়গা কম থাকতে পারে। ব্যাকআপ নিন।");
-  }
-}
-
-function makeId() {
-  return Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 8);
-}
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
-
-function formatDate(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("bn-BD", {
-    year: "numeric",
-    month: "short",
-    day: "numeric"
-  });
-}
-
-function sortNotes(notes) {
-  return [...notes].sort((a, b) =>
-    new Date(b.updated || b.created || 0) -
-    new Date(a.updated || a.created || 0)
-  );
-}
-
-/* =====================================
-   THEME
-===================================== */
-
-function applyTheme() {
-  const theme = data.theme || "light";
-
-  document.body.classList.toggle("dark", theme === "dark");
-
-  if (theme === "system") {
-    const prefersDark = window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-
-    document.body.classList.toggle("dark", prefersDark);
-  }
-
-  document.body.classList.toggle(
-    "reading-mode",
-    Boolean(data.readingMode)
-  );
-
-  $("themeSelect").value = theme;
-  $("readingToggle").checked = Boolean(data.readingMode);
-}
-
-$("themeSelect").addEventListener("change", event => {
-  data.theme = event.target.value;
-  saveData();
-  applyTheme();
-});
-
-$("readingToggle").addEventListener("change", event => {
-  data.readingMode = event.target.checked;
-  saveData();
-  applyTheme();
-});
-
-if (window.matchMedia) {
-  window.matchMedia("(prefers-color-scheme: dark)")
-    .addEventListener?.("change", () => {
-      if (data.theme === "system") applyTheme();
+  /* ---------- Data ---------- */
+  function cleanCats(arr) {
+    const out = [];
+    (Array.isArray(arr) ? arr : []).forEach(c => {
+      const name = typeof c === "string" ? c.trim().replace(/\s+/g, " ") : "";
+      if (name && name !== ALL && !out.includes(name)) out.push(name);
     });
-}
+    return out;
+  }
 
-/* =====================================
-   TOAST AND UNDO
-===================================== */
-
-function showToast(message, undoCallback = null) {
-  const toast = $("toast");
-  const undoButton = $("undoBtn");
-
-  $("toastText").textContent = message;
-  undoButton.hidden = !undoCallback;
-
-  undoButton.onclick = null;
-
-  if (undoCallback) {
-    undoButton.onclick = () => {
-      undoCallback();
-      undoData = null;
-      toast.classList.remove("show");
+  function normalizeNote(n) {
+    if (!n || typeof n !== "object") return null;
+    const created = validDate(n.created) ? n.created : (validDate(n.updated) ? n.updated : nowISO());
+    const updated = validDate(n.updated) ? n.updated : created;
+    const cat = typeof n.cat === "string" && n.cat.trim() ? n.cat.trim() : FALLBACK_CAT;
+    return {
+      id: n.id != null && String(n.id) ? String(n.id) : makeId(),
+      title: String(n.title ?? ""),
+      body: String(n.body ?? ""),
+      cat,
+      fav: Boolean(n.fav),
+      created,
+      updated
     };
   }
 
-  toast.classList.add("show");
-
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.classList.remove("show");
-  }, 4000);
-}
-
-/* =====================================
-   PAGE NAVIGATION
-===================================== */
-
-function setPage(page) {
-  currentPage = page;
-  activeCategory = "সব";
-
-  document.querySelectorAll(".drawer-link").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
-  });
-
-  document.querySelectorAll(".bottom-link").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
-  });
-
-  search.value = "";
-  chips.innerHTML = "";
-
-  closeDrawer();
-  closeAllSheets();
-
-  if (page === "literary") {
-    renderLiterary();
-    $("addBtn").hidden = true;
-    return;
+  function ensureCategories(d) {
+    PERMANENT.concat(d.notes.map(n => n.cat)).forEach(c => {
+      if (c && !d.cats.includes(c)) d.cats.push(c);
+    });
   }
 
-  if (page === "saimum") {
-    renderSaimum();
-    $("addBtn").hidden = false;
-    return;
+  function normalizeData(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const notes = [], seen = new Set();
+    (Array.isArray(src.notes) ? src.notes : []).forEach(r => {
+      const n = normalizeNote(r);
+      if (!n) return;
+      if (seen.has(n.id)) n.id = makeId();
+      seen.add(n.id);
+      notes.push(n);
+    });
+    const cats = cleanCats(Array.isArray(src.cats) && src.cats.length ? src.cats : DEFAULT_CATS);
+    const d = {
+      notes,
+      cats,
+      lastBackup: validDate(src.lastBackup) ? src.lastBackup : null,
+      theme: THEMES.includes(src.theme) ? src.theme : "light",
+      readingMode: Boolean(src.readingMode)
+    };
+    ensureCategories(d);
+    return d;
   }
 
-  $("addBtn").hidden = page === "categories";
-
-  if (page === "categories") {
-    renderCategories();
-  } else {
-    renderNotes();
+  function loadData() {
+    let text = null, raw = null;
+    try {
+      text = localStorage.getItem(STORAGE_KEY);
+      raw = text ? JSON.parse(text) : null;
+    } catch (error) {
+      console.error("সংরক্ষিত তথ্য পড়তে সমস্যা:", error);
+      try { if (text) localStorage.setItem(STORAGE_KEY + "-corrupt", text); } catch (e) { /* ignore */ }
+    }
+    return normalizeData(raw);
   }
-}
 
-document.querySelectorAll("[data-page]").forEach(button => {
-  button.addEventListener("click", () => {
-    setPage(button.dataset.page);
-  });
-});
+  function saveData() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
+    } catch (error) {
+      showToast("সংরক্ষণ করা যায়নি। ফোনের স্টোরেজ ভর্তি হতে পারে — ব্যাকআপ নিন।");
+      return false;
+    }
+  }
 
-/* =====================================
-   DRAWER
-===================================== */
+  /* ---------- State ---------- */
+  let data = loadData();
+  let currentPage = "home";
+  let activeCategory = ALL;
+  let editingId = null;
+  let readingId = null;
+  let toastTimer = null;
 
-function openDrawer() {
-  drawer.classList.add("open");
-  drawerBackdrop.hidden = false;
-}
+  /* ---------- Toast and Undo ---------- */
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastEl.classList.remove("show");
+  }
 
-function closeDrawer() {
-  drawer.classList.remove("open");
-  drawerBackdrop.hidden = true;
-}
+  function showToast(message, undoCallback) {
+    $("toastText").textContent = message;
+    undoBtn.hidden = !undoCallback;
+    undoBtn.onclick = undoCallback ? () => { hideToast(); undoCallback(); } : null;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, undoCallback ? 7000 : 3000);
+  }
 
-$("menuBtn").addEventListener("click", openDrawer);
-$("closeDrawer").addEventListener("click", closeDrawer);
-drawerBackdrop.addEventListener("click", closeDrawer);
+  /* ---------- Sheets and Drawer ---------- */
+  function syncLock() {
+    const any = sheets.some(s => !s.hidden) || drawer.classList.contains("open");
+    document.body.style.overflow = any ? "hidden" : "";
+  }
+  function showSheet(s) { s.hidden = false; syncLock(); }
+  function hideSheet(s) { s.hidden = true; syncLock(); }
+  function closeSheets() { sheets.forEach(s => { s.hidden = true; }); syncLock(); }
+  function openDrawer() { drawer.classList.add("open"); drawerBackdrop.hidden = false; syncLock(); }
+  function closeDrawer() { drawer.classList.remove("open"); drawerBackdrop.hidden = true; syncLock(); }
 
-/* =====================================
-   CATEGORY CHIPS
-===================================== */
+  /* ---------- Theme ---------- */
+  function applyTheme() {
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const dark = data.theme === "dark" || (data.theme === "system" && prefersDark);
+    document.body.classList.toggle("dark", dark);
+    document.body.classList.toggle("reading-mode", data.readingMode);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#153c32" : "#174b3d");
+    $("themeSelect").value = data.theme;
+    $("readingToggle").checked = data.readingMode;
+  }
 
-function renderChips() {
-  const categories = ["সব", ...data.cats];
+  /* ---------- Navigation ---------- */
+  function syncNav() {
+    document.querySelectorAll(".drawer-link, .bottom-link").forEach(b =>
+      b.classList.toggle("active", b.dataset.page === currentPage));
+  }
 
-  chips.innerHTML = categories.map(cat => `
-    <button class="chip ${activeCategory === cat ? "active" : ""}"
-      data-category="${escapeHTML(cat)}">
-      ${escapeHTML(cat)}
-    </button>
-  `).join("");
+  function setPage(page, category) {
+    currentPage = page;
+    activeCategory = category || ALL;
+    search.value = "";
+    syncNav();
+    closeDrawer();
+    closeSheets();
+    renderCurrentPage();
+    window.scrollTo(0, 0);
+  }
 
-  chips.querySelectorAll("[data-category]").forEach(button => {
-    button.addEventListener("click", () => {
-      activeCategory = button.dataset.category;
+  function renderCurrentPage() {
+    if (currentPage === "categories") {
+      chips.innerHTML = "";
+      renderCategories();
+    } else {
       renderChips();
       renderNotes();
-    });
-  });
-}
-
-/* =====================================
-   NOTES
-===================================== */
-
-function getFilteredNotes() {
-  let notes = sortNotes(data.notes);
-
-  if (currentPage === "favorites") {
-    notes = notes.filter(note => note.fav);
-  }
-
-  if (currentPage === "saimum") {
-    notes = notes.filter(note =>
-      note.cat === "সাইমুম গ্যালারি"
-    );
-  } else if (activeCategory !== "সব") {
-    notes = notes.filter(note =>
-      note.cat === activeCategory
-    );
-  }
-
-  const term = search.value.trim().toLowerCase();
-
-  if (term) {
-    notes = notes.filter(note =>
-      `${note.title} ${note.body} ${note.cat}`
-        .toLowerCase()
-        .includes(term)
-    );
-  }
-
-  return notes;
-}
-
-function renderNotes() {
-  if (currentPage !== "favorites" &&
-      currentPage !== "saimum") {
-    renderChips();
-  }
-
-  const notes = getFilteredNotes();
-
-  let heading = "আপনার সংগ্রহ";
-
-  if (currentPage === "favorites") {
-    heading = "পছন্দের লেখা";
-  }
-
-  if (currentPage === "saimum") {
-    heading = "সাইমুম গ্যালারি";
-  }
-
-  list.innerHTML = `
-    <div class="section-heading">
-      <h2>${heading}</h2>
-      <p>মোট ${notes.length.toLocaleString("bn-BD")}টি লেখা</p>
-    </div>
-
-    ${notes.length
-      ? notes.map(note => noteCard(note)).join("")
-      : emptyState(
-          currentPage === "favorites"
-            ? "এখনো কোনো পছন্দের লেখা নেই"
-            : currentPage === "saimum"
-              ? "এখনো কোনো গান যোগ করা হয়নি"
-              : "এখনো কোনো লেখা সংরক্ষণ করা হয়নি"
-        )
     }
-  `;
-
-  attachNoteEvents();
-}
-
-function noteCard(note) {
-  const preview = String(note.body || "").slice(0, 150);
-
-  return `
-    <article class="note-card" data-open-note="${escapeHTML(note.id)}">
-      <button class="more-btn"
-        data-menu="${escapeHTML(note.id)}"
-        aria-label="আরও অপশন">⋮</button>
-
-      <h3>${escapeHTML(note.title || "শিরোনামহীন")}</h3>
-
-      <div class="note-preview">${escapeHTML(preview)}${note.body && note.body.length > 150 ? "…" : ""}</div>
-
-      <div class="note-meta">
-        <span class="note-category">${escapeHTML(note.cat || "অন্যান্য")}</span>
-        <span>${formatDate(note.updated || note.created)}</span>
-      </div>
-
-      <div class="note-menu" data-note-menu="${escapeHTML(note.id)}" hidden>
-        <button data-edit="${escapeHTML(note.id)}">✎ সম্পাদনা</button>
-        <button data-fav="${escapeHTML(note.id)}">
-          ${note.fav ? "♡ পছন্দ থেকে সরান" : "♡ পছন্দে রাখুন"}
-        </button>
-        <button class="delete-action" data-delete="${escapeHTML(note.id)}">
-          🗑 মুছে ফেলুন
-        </button>
-      </div>
-    </article>
-  `;
-}
-
-function emptyState(message) {
-  return `
-    <div class="empty-state">
-      <div class="empty-icon">✧</div>
-      <strong>${escapeHTML(message)}</strong>
-      <p>নতুন লেখা যোগ করতে নিচের + বাটনে চাপ দিন।</p>
-    </div>
-  `;
-}
-
-function attachNoteEvents() {
-  list.querySelectorAll("[data-open-note]").forEach(card => {
-    card.addEventListener("click", event => {
-      if (event.target.closest("button") ||
-          event.target.closest(".note-menu")) return;
-
-      openReader(card.dataset.openNote);
-    });
-  });
-
-  list.querySelectorAll("[data-menu]").forEach(button => {
-    button.addEventListener("click", event => {
-      event.stopPropagation();
-
-      const id = button.dataset.menu;
-      const menu = list.querySelector(
-        `[data-note-menu="${CSS.escape(id)}"]`
-      );
-
-      list.querySelectorAll(".note-menu").forEach(item => {
-        if (item !== menu) item.hidden = true;
-      });
-
-      menu.hidden = !menu.hidden;
-    });
-  });
-
-  list.querySelectorAll("[data-edit]").forEach(button => {
-    button.addEventListener("click", event => {
-      event.stopPropagation();
-      closeMenus();
-      openEditor(button.dataset.edit);
-    });
-  });
-
-  list.querySelectorAll("[data-delete]").forEach(button => {
-    button.addEventListener("click", event => {
-      event.stopPropagation();
-      closeMenus();
-      deleteNote(button.dataset.delete);
-    });
-  });
-
-  list.querySelectorAll("[data-fav]").forEach(button => {
-    button.addEventListener("click", event => {
-      event.stopPropagation();
-      closeMenus();
-      toggleFavorite(button.dataset.fav);
-    });
-  });
-}
-
-function closeMenus() {
-  document.querySelectorAll(".note-menu").forEach(menu => {
-    menu.hidden = true;
-  });
-}
-
-search.addEventListener("input", () => {
-  if (currentPage === "literary") {
-    renderLiterary();
-  } else if (currentPage === "categories") {
-    renderCategories();
-  } else {
-    renderNotes();
   }
-});
 
-/* =====================================
-   ADD AND EDIT
-===================================== */
+  /* ---------- Chips ---------- */
+  function renderChips() {
+    if (currentPage !== "home") { chips.innerHTML = ""; return; }
+    chips.innerHTML = [ALL, ...data.cats].map(cat =>
+      `<button class="chip${activeCategory === cat ? " active" : ""}" data-category="${esc(cat)}">${esc(cat)}</button>`
+    ).join("");
+  }
 
-function populateCategorySelect(selected = "") {
-  const categories = [...new Set(data.cats)];
+  /* ---------- Notes list ---------- */
+  function getVisibleNotes() {
+    let notes = sortNotes(data.notes);
+    if (currentPage === "favorites") notes = notes.filter(n => n.fav);
+    else if (currentPage === "literary") notes = notes.filter(n => n.cat === LITERARY);
+    else if (currentPage === "saimum") notes = notes.filter(n => n.cat === SAIMUM);
+    else if (activeCategory !== ALL) notes = notes.filter(n => n.cat === activeCategory);
 
-  $("fCat").innerHTML = categories.map(cat => `
-    <option value="${escapeHTML(cat)}">${escapeHTML(cat)}</option>
-  `).join("");
+    const term = search.value.trim().toLowerCase();
+    if (term) notes = notes.filter(n => `${n.title} ${n.body} ${n.cat}`.toLowerCase().includes(term));
+    return notes;
+  }
 
-  if (selected && categories.includes(selected)) {
+  function emptyState(message, hint) {
+    return `
+      <div class="empty-state">
+        <div class="empty-icon">✧</div>
+        <strong>${esc(message)}</strong>
+        <p>${esc(hint || "নতুন লেখা যোগ করতে নিচের + বাটনে চাপ দিন।")}</p>
+      </div>`;
+  }
+
+  function noteCard(n) {
+    const body = String(n.body || "");
+    const preview = body.slice(0, 150) + (body.length > 150 ? "…" : "");
+    const id = esc(n.id);
+    return `
+      <article class="note-card" data-open-note="${id}">
+        <button class="more-btn" data-menu="${id}" aria-label="আরও অপশন">⋮</button>
+        <h3>${esc(n.title || "শিরোনামহীন")}</h3>
+        <div class="note-preview">${esc(preview)}</div>
+        <div class="note-meta">
+          <span class="note-category">${esc(n.cat)}</span>
+          <span>${esc(fmtDate(n.updated || n.created))}</span>
+        </div>
+        <div class="note-menu" hidden>
+          <button data-edit="${id}">✎ সম্পাদনা</button>
+          <button data-fav="${id}">${n.fav ? "♥ পছন্দ থেকে সরান" : "♡ পছন্দে রাখুন"}</button>
+          <button class="delete-action" data-delete="${id}">🗑 মুছে ফেলুন</button>
+        </div>
+      </article>`;
+  }
+
+  function renderNotes() {
+    const notes = getVisibleNotes();
+    const searching = search.value.trim() !== "";
+    let heading = "আপনার সংগ্রহ", empty = "এখনো কোনো লেখা সংরক্ষণ করা হয়নি", hint;
+
+    if (currentPage === "favorites") { heading = "পছন্দের লেখা"; empty = "এখনো কোনো পছন্দের লেখা নেই"; hint = "লেখার তিন ডট মেনু থেকে ♡ পছন্দে রাখুন।"; }
+    else if (currentPage === "literary") { heading = LITERARY; empty = "এখনো কোনো ব্যক্তিত্ব যোগ করা হয়নি"; hint = "ব্যক্তিত্বের নাম শিরোনামে এবং পরিচয় বা নির্বাচিত লেখা বিষয়বস্তুতে রাখুন। + বাটনে চাপ দিন।"; }
+    else if (currentPage === "saimum") { heading = SAIMUM; empty = "এখনো কিছু যোগ করা হয়নি"; }
+    else if (activeCategory !== ALL) { heading = activeCategory; }
+
+    if (searching) { empty = "কিছু পাওয়া যায়নি"; hint = "অন্য শব্দ দিয়ে খুঁজে দেখুন।"; }
+
+    list.innerHTML = `
+      <div class="section-heading">
+        <h2>${esc(heading)}</h2>
+        <p>মোট ${bn(notes.length)}টি লেখা</p>
+      </div>
+      ${notes.length ? notes.map(noteCard).join("") : emptyState(empty, hint)}`;
+  }
+
+  function closeMenus() {
+    list.querySelectorAll(".note-menu").forEach(m => { m.hidden = true; });
+  }
+
+  list.addEventListener("click", e => {
+    const t = e.target;
+
+    const menuBtn = t.closest("[data-menu]");
+    if (menuBtn) {
+      const menu = menuBtn.closest(".note-card").querySelector(".note-menu");
+      const wasHidden = menu.hidden;
+      closeMenus();
+      menu.hidden = !wasHidden;
+      return;
+    }
+    const edit = t.closest("[data-edit]");
+    if (edit) { closeMenus(); openEditor(edit.dataset.edit); return; }
+    const fav = t.closest("[data-fav]");
+    if (fav) { closeMenus(); toggleFavorite(fav.dataset.fav); return; }
+    const del = t.closest("[data-delete]");
+    if (del) { closeMenus(); deleteNote(del.dataset.delete); return; }
+    const view = t.closest("[data-view-category]");
+    if (view) {
+      const cat = view.dataset.viewCategory;
+      if (cat === LITERARY) setPage("literary");
+      else if (cat === SAIMUM) setPage("saimum");
+      else setPage("home", cat);
+      return;
+    }
+    const rm = t.closest("[data-remove-category]");
+    if (rm) { removeCategory(rm.dataset.removeCategory); return; }
+    if (t.closest(".note-menu")) return;
+
+    const card = t.closest("[data-open-note]");
+    if (card) { closeMenus(); openReader(card.dataset.openNote); }
+  });
+
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".note-menu, [data-menu]")) closeMenus();
+  });
+
+  chips.addEventListener("click", e => {
+    const chip = e.target.closest("[data-category]");
+    if (!chip) return;
+    activeCategory = chip.dataset.category;
+    renderCurrentPage();
+  });
+
+  search.addEventListener("input", renderCurrentPage);
+
+  /* ---------- Editor ---------- */
+  function defaultCategory() {
+    if (currentPage === "literary") return LITERARY;
+    if (currentPage === "saimum") return SAIMUM;
+    if (currentPage === "home" && activeCategory !== ALL) return activeCategory;
+    return data.cats.find(c => !PERMANENT.includes(c)) || data.cats[0];
+  }
+
+  function fillCategorySelect(selected) {
+    const cats = data.cats.includes(selected) ? data.cats : [...data.cats, selected];
+    $("fCat").innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
     $("fCat").value = selected;
   }
-}
 
-function openEditor(id = null) {
-  editingId = id;
-
-  const note = id
-    ? data.notes.find(item => item.id === id)
-    : null;
-
-  $("editorTitle").textContent = note
-    ? "লেখা সম্পাদনা"
-    : "নতুন লেখা";
-
-  $("fTitle").value = note?.title || "";
-  $("fBody").value = note?.body || "";
-
-  populateCategorySelect(
-    note?.cat ||
-    (currentPage === "saimum"
-      ? "সাইমুম গ্যালারি"
-      : data.cats[0])
-  );
-
-  editorWrap.hidden = false;
-}
-
-function closeAllSheets() {
-  editorWrap.hidden = true;
-  readerWrap.hidden = true;
-  settingsWrap.hidden = true;
-}
-
-$("addBtn").addEventListener("click", () => {
-  openEditor();
-});
-
-$("cancelEdit").addEventListener("click", () => {
-  editorWrap.hidden = true;
-});
-
-document.querySelectorAll("[data-close]").forEach(button => {
-  button.addEventListener("click", () => {
-    $(button.dataset.close).hidden = true;
-  });
-});
-
-$("saveBtn").addEventListener("click", () => {
-  const title = $("fTitle").value.trim();
-  const body = $("fBody").value.trim();
-  const cat = $("fCat").value;
-
-  if (!title) {
-    showToast("লেখার শিরোনাম লিখুন।");
-    $("fTitle").focus();
-    return;
+  function openEditor(id) {
+    const note = id ? data.notes.find(n => n.id === id) : null;
+    editingId = note ? note.id : null;
+    $("editorTitle").textContent = note ? "লেখা সম্পাদনা" : "নতুন লেখা";
+    $("fTitle").value = note ? note.title : "";
+    $("fBody").value = note ? note.body : "";
+    fillCategorySelect(note ? note.cat : defaultCategory());
+    showSheet(editorWrap);
+    if (!note) setTimeout(() => $("fTitle").focus(), 60);
   }
 
-  if (!body) {
-    showToast("লেখার বিষয়বস্তু লিখুন।");
-    $("fBody").focus();
-    return;
-  }
+  function saveNote() {
+    const title = $("fTitle").value.trim();
+    const body = $("fBody").value.trim();
+    const cat = $("fCat").value || FALLBACK_CAT;
 
-  const now = new Date().toISOString();
-
-  if (editingId) {
-    const note = data.notes.find(item =>
-      item.id === editingId
-    );
-
-    if (note) {
-      note.title = title;
-      note.body = body;
-      note.cat = cat;
-      note.updated = now;
+    if (!title && !body) {
+      showToast("শিরোনাম বা লেখা — অন্তত একটি লিখুন।");
+      $("fTitle").focus();
+      return;
     }
-  } else {
-    data.notes.push({
-      id: makeId(),
-      title,
-      body,
-      cat,
-      fav: false,
-      created: now,
-      updated: now
-    });
+
+    const now = nowISO();
+    const note = editingId ? data.notes.find(n => n.id === editingId) : null;
+    const before = note ? { ...note } : null;
+
+    if (note) Object.assign(note, { title, body, cat, updated: now });
+    else data.notes.push({ id: makeId(), title, body, cat, fav: false, created: now, updated: now });
+    ensureCategories(data);
+
+    if (!saveData()) {
+      if (note) Object.assign(note, before); else data.notes.pop();
+      return;
+    }
+
+    hideSheet(editorWrap);
+    editingId = null;
+    renderCurrentPage();
+    showToast(note ? "লেখা সম্পাদনা হয়েছে।" : "লেখা সংরক্ষণ হয়েছে।");
   }
 
-  saveData();
-  editorWrap.hidden = true;
+  $("addBtn").addEventListener("click", () => openEditor());
+  $("saveBtn").addEventListener("click", saveNote);
+  $("cancelEdit").addEventListener("click", () => { hideSheet(editorWrap); editingId = null; });
 
-  if (currentPage === "literary") {
-    renderLiterary();
-  } else if (currentPage === "categories") {
-    renderCategories();
-  } else {
-    renderNotes();
+  /* ---------- Reader ---------- */
+  function updateReaderFav(note) {
+    $("readerFav").textContent = note.fav ? "♥ পছন্দে আছে" : "♡ পছন্দ";
   }
 
-  showToast(editingId ? "লেখা সম্পাদনা হয়েছে।" : "লেখা সংরক্ষণ হয়েছে।");
-  editingId = null;
-});
-
-/* =====================================
-   READ VIEW
-===================================== */
-
-function openReader(id) {
-  const note = data.notes.find(item => item.id === id);
-  if (!note) return;
-
-  readingId = id;
-
-  $("readerTitle").textContent = note.title || "শিরোনামহীন";
-  $("readerCat").textContent = note.cat || "সংগ্রহ";
-  $("readerDate").textContent =
-    "সংরক্ষণের তারিখ: " +
-    formatDate(note.created || note.updated);
-
-  $("readerBody").textContent = note.body || "";
-
-  $("readerFav").textContent = note.fav
-    ? "♥ পছন্দে আছে"
-    : "♡ পছন্দ";
-
-  readerWrap.hidden = false;
-}
-
-$("readerEdit").addEventListener("click", () => {
-  const id = readingId;
-  readerWrap.hidden = true;
-  openEditor(id);
-});
-
-$("readerDelete").addEventListener("click", () => {
-  if (!readingId) return;
-  const id = readingId;
-  readerWrap.hidden = true;
-  deleteNote(id);
-});
-
-$("readerFav").addEventListener("click", () => {
-  if (!readingId) return;
-
-  toggleFavorite(readingId);
-
-  const note = data.notes.find(item => item.id === readingId);
-
-  if (note) {
-    $("readerFav").textContent = note.fav
-      ? "♥ পছন্দে আছে"
-      : "♡ পছন্দ";
-  }
-});
-
-/* =====================================
-   FAVORITE
-===================================== */
-
-function toggleFavorite(id) {
-  const note = data.notes.find(item => item.id === id);
-  if (!note) return;
-
-  note.fav = !note.fav;
-  saveData();
-
-  if (currentPage === "literary") {
-    renderLiterary();
-  } else if (currentPage === "categories") {
-    renderCategories();
-  } else {
-    renderNotes();
+  function openReader(id) {
+    const note = data.notes.find(n => n.id === id);
+    if (!note) return;
+    readingId = id;
+    $("readerTitle").textContent = note.title || "শিরোনামহীন";
+    $("readerCat").textContent = note.cat || "সংগ্রহ";
+    let dateText = "সংরক্ষণের তারিখ: " + fmtDate(note.created);
+    if (fmtDate(note.updated) !== fmtDate(note.created)) dateText += "  •  সর্বশেষ সম্পাদনা: " + fmtDate(note.updated);
+    $("readerDate").textContent = dateText;
+    $("readerBody").textContent = note.body || "";
+    updateReaderFav(note);
+    showSheet(readerWrap);
+    readerWrap.querySelector(".sheet").scrollTop = 0;
   }
 
-  showToast(note.fav
-    ? "পছন্দের তালিকায় যোগ হয়েছে।"
-    : "পছন্দের তালিকা থেকে সরানো হয়েছে।"
-  );
-}
+  $("readerEdit").addEventListener("click", () => {
+    const id = readingId;
+    hideSheet(readerWrap);
+    if (id) openEditor(id);
+  });
+  $("readerFav").addEventListener("click", () => { if (readingId) toggleFavorite(readingId); });
+  $("readerDelete").addEventListener("click", () => {
+    const id = readingId;
+    hideSheet(readerWrap);
+    if (id) deleteNote(id);
+  });
 
-/* =====================================
-   DELETE AND UNDO
-===================================== */
-
-function deleteNote(id) {
-  const index = data.notes.findIndex(item => item.id === id);
-  if (index < 0) return;
-
-  const deleted = data.notes[index];
-
-  if (!confirm(`"${deleted.title}" লেখাটি মুছে ফেলতে চান?`)) {
-    return;
+  /* ---------- Favorite and Delete ---------- */
+  function toggleFavorite(id) {
+    const note = data.notes.find(n => n.id === id);
+    if (!note) return;
+    note.fav = !note.fav;
+    if (!saveData()) { note.fav = !note.fav; return; }
+    renderCurrentPage();
+    if (!readerWrap.hidden && readingId === id) updateReaderFav(note);
+    showToast(note.fav ? "পছন্দের তালিকায় যোগ হয়েছে।" : "পছন্দের তালিকা থেকে সরানো হয়েছে।");
   }
 
-  data.notes.splice(index, 1);
-  saveData();
-
-  if (currentPage === "literary") {
-    renderLiterary();
-  } else if (currentPage === "categories") {
-    renderCategories();
-  } else {
-    renderNotes();
-  }
-
-  showToast("লেখাটি মুছে ফেলা হয়েছে।", () => {
-    data.notes.push(deleted);
+  function deleteNote(id) {
+    const index = data.notes.findIndex(n => n.id === id);
+    if (index < 0) return;
+    const deleted = data.notes.splice(index, 1)[0];
     saveData();
     renderCurrentPage();
-    showToast("লেখাটি ফিরিয়ে আনা হয়েছে।");
-  });
-}
-
-/* =====================================
-   CATEGORIES
-===================================== */
-
-function renderCategories() {
-  const term = search.value.trim().toLowerCase();
-
-  const categories = data.cats.filter(cat =>
-    cat.toLowerCase().includes(term)
-  );
-
-  list.innerHTML = `
-    <div class="section-heading">
-      <h2>ক্যাটাগরি</h2>
-      <p>আপনার লেখাগুলো বিভাগ অনুযায়ী সাজানো</p>
-    </div>
-
-    ${categories.map(cat => {
-      const count = data.notes.filter(note =>
-        note.cat === cat
-      ).length;
-
-      const permanent = PERMANENT_CATEGORIES.includes(cat);
-
-      return `
-        <div class="note-card">
-          <div class="note-meta" style="margin-top:0">
-            <strong style="font-size:17px;color:var(--text)">
-              ${escapeHTML(cat)}
-            </strong>
-            <span>${count.toLocaleString("bn-BD")}টি লেখা</span>
-          </div>
-
-          <div class="row">
-            <button class="btn ghost" data-view-category="${escapeHTML(cat)}">
-              লেখা দেখুন
-            </button>
-
-            ${permanent
-              ? `<span class="hint">স্থায়ী বিভাগ</span>`
-              : `<button class="danger-btn" data-remove-category="${escapeHTML(cat)}">মুছুন</button>`
-            }
-          </div>
-        </div>
-      `;
-    }).join("")}
-
-    ${categories.length ? "" : emptyState("কোনো ক্যাটাগরি পাওয়া যায়নি")}
-  `;
-
-  list.querySelectorAll("[data-view-category]").forEach(button => {
-    button.addEventListener("click", () => {
-      const cat = button.dataset.viewCategory;
-      activeCategory = cat;
-      currentPage = "home";
-      $("addBtn").hidden = false;
-      renderNotes();
+    showToast(`"${shorten(deleted.title)}" মুছে ফেলা হয়েছে।`, () => {
+      data.notes.splice(Math.min(index, data.notes.length), 0, deleted);
+      ensureCategories(data);
+      saveData();
+      renderCurrentPage();
+      showToast("লেখাটি ফিরিয়ে আনা হয়েছে।");
     });
-  });
-
-  list.querySelectorAll("[data-remove-category]").forEach(button => {
-    button.addEventListener("click", () => {
-      removeCategory(button.dataset.removeCategory);
-    });
-  });
-}
-
-function removeCategory(cat) {
-  if (PERMANENT_CATEGORIES.includes(cat)) {
-    showToast("এই বিভাগটি স্থায়ী, মুছে ফেলা যাবে না।");
-    return;
   }
 
-  const used = data.notes.some(note => note.cat === cat);
+  /* ---------- Categories ---------- */
+  function renderCategories() {
+    const term = search.value.trim().toLowerCase();
+    const cats = data.cats.filter(c => c.toLowerCase().includes(term));
 
-  if (used) {
-    showToast("এই বিভাগে লেখা আছে। আগে লেখাগুলো অন্য বিভাগে সরান।");
-    return;
+    list.innerHTML = `
+      <div class="section-heading">
+        <h2>ক্যাটাগরি</h2>
+        <p>আপনার লেখাগুলো বিভাগ অনুযায়ী সাজানো</p>
+      </div>
+      ${cats.map(cat => {
+        const count = data.notes.filter(n => n.cat === cat).length;
+        const action = PERMANENT.includes(cat)
+          ? `<span class="hint">স্থায়ী বিভাগ</span>`
+          : `<button class="danger-btn" data-remove-category="${esc(cat)}">মুছুন</button>`;
+        return `
+          <div class="note-card">
+            <h3>${esc(cat)}</h3>
+            <div class="note-meta"><span class="note-category">${bn(count)}টি লেখা</span></div>
+            <div class="row wrap">
+              <button class="btn ghost" data-view-category="${esc(cat)}">লেখা দেখুন</button>
+              ${action}
+            </div>
+          </div>`;
+      }).join("")}
+      ${cats.length ? "" : emptyState("কোনো ক্যাটাগরি পাওয়া যায়নি", "অন্য নাম দিয়ে খুঁজে দেখুন।")}`;
   }
 
-  if (!confirm(`"${cat}" ক্যাটাগরি মুছে ফেলবেন?`)) return;
-
-  data.cats = data.cats.filter(item => item !== cat);
-  saveData();
-  renderCategories();
-  showToast("ক্যাটাগরি মুছে ফেলা হয়েছে।");
-}
-
-$("addCat").addEventListener("click", () => {
-  const name = $("newCat").value.trim();
-
-  if (!name) {
-    showToast("ক্যাটাগরির নাম লিখুন।");
-    return;
-  }
-
-  if (data.cats.includes(name) ||
-      PERMANENT_CATEGORIES.includes(name)) {
-function renderLiterary() {
-  const term = search.value.trim().toLowerCase();
-
-  const people = literaryPeople.filter(person =>
-    `${person.name} ${person.subtitle} ${person.description} ${person.searchText}`
-      .toLowerCase()
-      .includes(term)
-  );
-
-  list.innerHTML = `
-    <div class="section-heading">
-      <h2>সাহিত্য ব্যক্তিত্ব</h2>
-      <p>পরিচয়, স্মৃতি ও নির্বাচিত লেখার সংগ্রহ</p>
-    </div>
-
-    ${people.map(person => `
-      <article class="note-card person-card"
-        data-person="${person.id}">
-        <div class="row">
-          <div style="font-size:28px">${person.icon}</div>
-          <div>
-            <h3>${escapeHTML(person.name)}</h3>
-            <p>${escapeHTML(person.subtitle)}</p>
-          </div>
-        </div>
-        <p>${escapeHTML(person.description)}</p>
-        <span class="hint">বিস্তারিত দেখতে চাপ দিন →</span>
-      </article>
-    `).join("")}
-
-    ${people.length ? "" : emptyState("কোনো তথ্য পাওয়া যায়নি")}
-  `;
-
-  list.querySelectorAll("[data-person]").forEach(card => {
-    card.addEventListener("click", () => {
-      openPerson(card.dataset.person);
-    });
-  });
-}
-
-function openPerson(id) {
-  const person = literaryPeople.find(p => p.id === id);
-  if (!person) return;
-
-  const notes = data.notes.filter(note =>
-    note.cat === "সাহিত্য ব্যক্তিত্ব" &&
-    (note.title || "").startsWith(`[${id}]`)
-  );
-
-  list.innerHTML = `
-    <button class="btn ghost" id="backPeople">← ফিরে যান</button>
-
-    <div class="note-card">
-      <div style="font-size:32px">${person.icon}</div>
-      <h2>${escapeHTML(person.name)}</h2>
-      <p>${escapeHTML(person.subtitle)}</p>
-      <p>${escapeHTML(person.description)}</p>
-      <button class="btn" id="addPersonNote">+ নতুন লেখা যোগ করুন</button>
-    </div>
-
-    <div class="section-heading">
-      <h3>সংরক্ষিত লেখা</h3>
-    </div>
-
-    ${notes.length
-      ? notes.map(note => noteCard(note)).join("")
-      : emptyState("এখনো কোনো লেখা যোগ করা হয়নি")
-    }
-  `;
-
-  $("backPeople").addEventListener("click", renderLiterary);
-
-  $("addPersonNote").addEventListener("click", () => {
-    openEditor();
-    $("fTitle").value = `[${id}] `;
-    populateCategorySelect("সাহিত্য ব্যক্তিত্ব");
-    $("fCat").value = "সাহিত্য ব্যক্তিত্ব";
-  });
-
-  attachNoteEvents();
-}
-
-function renderSaimum() {
-  renderNotes();
-}
-
-function renderCurrentPage() {
-  if (currentPage === "literary") {
-    renderLiterary();
-  } else if (currentPage === "categories") {
-    renderCategories();
-  } else {
-    renderNotes();
-  }
-}
-
-/* SETTINGS */
-
-$("openSettings").addEventListener("click", () => {
-  closeAllSheets();
-  renderSettingsCategories();
-
-  $("backupDate").textContent = data.lastBackup
-    ? "সর্বশেষ ব্যাকআপ: " + formatDate(data.lastBackup)
-    : "সর্বশেষ ব্যাকআপ: এখনো নেওয়া হয়নি";
-
-  settingsWrap.hidden = false;
-});
-
-function renderSettingsCategories() {
-  $("catList").innerHTML = data.cats.map(cat => {
-    const permanent = PERMANENT_CATEGORIES.includes(cat);
-
-    return `
+  function renderSettingsCats() {
+    $("catList").innerHTML = data.cats.map(cat => `
       <li>
-        <span>${escapeHTML(cat)}</span>
-        ${permanent
-          ? "<small>স্থায়ী</small>"
-          : `<button class="danger-btn"
-              data-setting-remove="${escapeHTML(cat)}">মুছুন</button>`
-        }
-      </li>
-    `;
-  }).join("");
-
-  $("catList").querySelectorAll("[data-setting-remove]")
-    .forEach(button => {
-      button.addEventListener("click", () => {
-        removeCategory(button.dataset.settingRemove);
-        renderSettingsCategories();
-      });
-    });
-}
-
-/* BACKUP */
-
-function makeBackup() {
-  return {
-    app: "আমার সংগ্রহ",
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    data: data
-  };
-}
-
-$("backupBtn").addEventListener("click", () => {
-  data.lastBackup = new Date().toISOString();
-  saveData();
-
-  const blob = new Blob(
-    [JSON.stringify(makeBackup(), null, 2)],
-    { type: "application/json" }
-  );
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = "amar-songroho-backup.json";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  URL.revokeObjectURL(url);
-
-  $("backupDate").textContent =
-    "সর্বশেষ ব্যাকআপ: " + formatDate(data.lastBackup);
-
-  showToast("ব্যাকআপ তৈরি হয়েছে।");
-});
-
-$("copyBtn").addEventListener("click", async () => {
-  const json = JSON.stringify(makeBackup(), null, 2);
-
-  try {
-    await navigator.clipboard.writeText(json);
-    showToast("ব্যাকআপ কপি হয়েছে।");
-  } catch (error) {
-    $("pasteBox").value = json;
-    $("pasteBox").focus();
-    showToast("ব্যাকআপ নিচের ঘরে দেওয়া হয়েছে।");
-  }
-});
-
-/* RESTORE */
-
-function restoreBackup(jsonText) {
-  let parsed;
-
-  try {
-    parsed = JSON.parse(jsonText);
-  } catch (error) {
-    showToast("ব্যাকআপ ফাইল সঠিক নয়।");
-    return;
+        <span>${esc(cat)}</span>
+        ${PERMANENT.includes(cat)
+          ? `<small class="hint">স্থায়ী</small>`
+          : `<button data-del-cat="${esc(cat)}" aria-label="${esc(cat)} মুছুন">✕</button>`}
+      </li>`).join("");
   }
 
-  const restored = parsed.data || parsed;
+  function addCategory() {
+    const name = $("newCat").value.trim().replace(/\s+/g, " ");
+    if (!name) { showToast("ক্যাটাগরির নাম লিখুন।"); return; }
+    if (name === ALL) { showToast(`"${ALL}" নামটি ব্যবহার করা যাবে না।`); return; }
+    if (data.cats.some(c => c.toLowerCase() === name.toLowerCase())) { showToast("এই ক্যাটাগরি আগেই আছে।"); return; }
 
-  if (!restored || !Array.isArray(restored.notes)) {
-    showToast("ব্যাকআপে প্রয়োজনীয় তথ্য নেই।");
-    return;
+    const at = data.cats.findIndex(c => PERMANENT.includes(c));
+    if (at < 0) data.cats.push(name); else data.cats.splice(at, 0, name);
+    if (!saveData()) { data.cats = data.cats.filter(c => c !== name); return; }
+
+    $("newCat").value = "";
+    renderSettingsCats();
+    renderCurrentPage();
+    showToast("ক্যাটাগরি যোগ হয়েছে।");
   }
 
-  if (!confirm("ব্যাকআপ থেকে তথ্য ফিরিয়ে আনতে চান?")) {
-    return;
-  }
-
-  if ($("restoreMode").value === "merge") {
-    const existingIds = new Set(data.notes.map(n => n.id));
-
-    restored.notes.forEach(note => {
-      if (!existingIds.has(note.id)) {
-        data.notes.push(note);
-      }
-    });
-
-    if (Array.isArray(restored.cats)) {
-      data.cats = [
-        ...new Set([...data.cats, ...restored.cats])
-      ];
+  function removeCategory(cat) {
+    if (PERMANENT.includes(cat)) { showToast("এই বিভাগটি স্থায়ী, মুছে ফেলা যাবে না।"); return; }
+    if (data.notes.some(n => n.cat === cat)) {
+      showToast("এই বিভাগে লেখা আছে। আগে লেখাগুলো অন্য বিভাগে সরান বা মুছুন।");
+      return;
     }
-  } else {
-    data.notes = restored.notes;
-    data.cats = Array.isArray(restored.cats)
-      ? restored.cats
-      : [...DEFAULT_CATEGORIES];
+    const index = data.cats.indexOf(cat);
+    if (index < 0) return;
+    data.cats.splice(index, 1);
+    if (activeCategory === cat) activeCategory = ALL;
+    saveData();
+    renderSettingsCats();
+    renderCurrentPage();
+    showToast(`"${cat}" ক্যাটাগরি মুছে ফেলা হয়েছে।`, () => {
+      if (!data.cats.includes(cat)) data.cats.splice(Math.min(index, data.cats.length), 0, cat);
+      saveData();
+      renderSettingsCats();
+      renderCurrentPage();
+      showToast("ক্যাটাগরি ফিরিয়ে আনা হয়েছে।");
+    });
   }
 
-  PERMANENT_CATEGORIES.forEach(cat => {
-    if (!data.cats.includes(cat)) {
-      data.cats.push(cat);
-    }
+  $("addCat").addEventListener("click", addCategory);
+  $("newCat").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addCategory(); } });
+  $("catList").addEventListener("click", e => {
+    const b = e.target.closest("[data-del-cat]");
+    if (b) removeCategory(b.dataset.delCat);
   });
 
-  saveData();
-  populateCategorySelect();
-  renderCurrentPage();
-  renderSettingsCategories();
-
-  showToast("ব্যাকআপ ফিরিয়ে আনা হয়েছে।");
-}
-
-$("restoreBtn").addEventListener("click", () => {
-  $("restoreFile").click();
-});
-
-$("restoreFile").addEventListener("change", async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  try {
-    restoreBackup(await file.text());
-  } catch (error) {
-    showToast("ফাইল পড়তে সমস্যা হয়েছে।");
+  /* ---------- Backup and Restore ---------- */
+  function renderBackupDate() {
+    $("backupDate").textContent = "সর্বশেষ ব্যাকআপ: " +
+      (data.lastBackup ? fmtDateTime(data.lastBackup) : "এখনো নেওয়া হয়নি");
   }
 
-  event.target.value = "";
-});
-
-$("pasteRestore").addEventListener("click", () => {
-  const json = $("pasteBox").value.trim();
-
-  if (!json) {
-    showToast("আগে ব্যাকআপ পেস্ট করুন।");
-    return;
+  function renderSettings() {
+    $("themeSelect").value = data.theme;
+    $("readingToggle").checked = data.readingMode;
+    renderSettingsCats();
+    renderBackupDate();
   }
 
-  restoreBackup(json);
-});
+  function buildBackup() {
+    return JSON.stringify({
+      app: "amar-songroho", version: 2, exportedAt: nowISO(),
+      notes: data.notes, cats: data.cats
+    }, null, 2);
+  }
 
-/* APP START */
-
-function initializeApp() {
-  PERMANENT_CATEGORIES.forEach(cat => {
-    if (!data.cats.includes(cat)) {
-      data.cats.push(cat);
-    }
-  });
-
-  saveData();
-  applyTheme();
-  populateCategorySelect();
-  renderNotes();
-  closeAllSheets();
-}
-
-initializeApp();
-     
+  function m
