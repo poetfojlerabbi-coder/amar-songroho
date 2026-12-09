@@ -5,10 +5,126 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#174b3d">
 <title>আমার সংগ্রহ</title>
-<link rel="stylesheet" href="style.css">
+<style>
+:root{--green:#174b3d;--green-dark:#10382e;--green-soft:#e6f0e9;--cream:#faf8f0;--paper:#fff;--text:#26352e;--muted:#78847c;--border:#e6e9e2;--danger:#b84b45;--shadow:0 8px 28px rgba(25,55,42,.08);--radius:20px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--cream);color:var(--text);font-family:'Hind Siliguri','Noto Sans Bengali','Kalpurush',system-ui,sans-serif;font-size:16px;transition:background .25s,color .25s}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:10;padding:14px 17px 12px;background:var(--green);color:#fff;border-radius:0 0 25px 25px;box-shadow:0 5px 18px rgba(0,0,0,.12)}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top h1{margin:0;font-size:23px;font-weight:700;letter-spacing:.2px}
+.icon-btn{width:42px;height:42px;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:inherit;font-size:21px;display:grid;place-items:center}
+.icon-btn:active{transform:scale(.94)}
+#search{width:100%;height:46px;margin-top:15px;padding:0 17px;border:1px solid rgba(255,255,255,.18);border-radius:15px;outline:none;background:rgba(255,255,255,.13);color:#fff}
+#search::placeholder{color:rgba(255,255,255,.72)}
+#search:focus{border-color:#fff}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+.chips:empty{padding:0}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid rgba(255,255,255,.22);border-radius:30px;padding:6px 14px;background:rgba(255,255,255,.1);color:#fff;font-size:13px}
+.chip.active{background:#fff;color:var(--green);border-color:#fff}
+.list{width:min(100%,760px);margin:0 auto;padding:20px 16px 120px}
+.section-heading{margin:4px 2px 15px}
+.section-heading h2{margin:0;font-size:22px}
+.section-heading p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.note-card{position:relative;margin-bottom:13px;padding:18px;background:var(--paper);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);animation:appear .25s ease}
+.note-card:active{transform:scale(.99)}
+.note-card.menu-open{z-index:20}
+.note-card h3{margin:0 40px 8px 0;font-size:19px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.note-preview{color:var(--muted);font-size:14px;line-height:1.8;white-space:pre-line;overflow-wrap:anywhere}
+.note-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:13px;color:var(--muted);font-size:12px}
+.note-category{display:inline-block;padding:4px 10px;border-radius:30px;background:var(--green-soft);color:var(--green)}
+.more-btn{position:absolute;top:12px;right:12px;width:35px;height:35px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:23px}
+.more-btn:active{background:var(--green-soft)}
+.note-menu{position:absolute;z-index:5;top:47px;right:12px;min-width:150px;padding:6px;border:1px solid var(--border);border-radius:13px;background:var(--paper);box-shadow:var(--shadow)}
+.note-menu button{display:block;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;color:var(--text);text-align:left}
+.note-menu button:hover{background:var(--green-soft)}
+.note-menu .delete-action{color:var(--danger)}
+.empty-state{padding:45px 20px;text-align:center;color:var(--muted)}
+.empty-state .empty-icon{font-size:42px;margin-bottom:10px}
+.fab{position:fixed;z-index:15;right:22px;bottom:88px;width:58px;height:58px;border:0;border-radius:20px;background:var(--green);color:#fff;font-size:34px;line-height:1;box-shadow:0 8px 22px rgba(23,75,61,.3)}
+.fab:active{transform:scale(.94)}
+.bottom-nav{position:fixed;z-index:12;right:0;bottom:0;left:0;display:flex;justify-content:space-around;padding:9px 7px calc(9px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--border)}
+.bottom-link{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:21px}
+.bottom-link small{font-size:11px}
+.bottom-link.active{color:var(--green);font-weight:700}
+.drawer-backdrop{position:fixed;z-index:30;inset:0;background:rgba(0,0,0,.4)}
+.drawer{position:fixed;z-index:31;top:0;bottom:0;left:0;width:min(82vw,320px);padding:20px 15px;background:var(--paper);box-shadow:10px 0 30px rgba(0,0,0,.13);transform:translateX(-110%);transition:transform .25s ease}
+.drawer.open{transform:translateX(0)}
+.drawer-brand{display:flex;align-items:center;gap:10px;padding:10px 3px 22px;border-bottom:1px solid var(--border)}
+.drawer-brand>div:nth-child(2){flex:1}
+.drawer-brand strong{display:block;font-size:18px}
+.drawer-brand small{color:var(--muted);font-size:12px}
+.brand-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:15px;background:var(--green);color:#fff;font-size:22px;font-weight:700}
+.drawer-brand .icon-btn{color:var(--text);background:var(--green-soft)}
+.drawer-nav{padding-top:18px}
+.drawer-link{width:100%;display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;padding:13px 14px;border:0;border-radius:13px;background:transparent;color:var(--text);text-align:left;font-size:16px}
+.drawer-link.active{background:var(--green-soft);color:var(--green);font-weight:700}
+.drawer-link small{color:var(--muted);font-size:10px}
+.drawer-divider{height:1px;margin:14px 5px;background:var(--border)}
+.drawer-foot{position:absolute;bottom:25px;color:var(--muted);font-size:12px}
+.sheet-wrap{position:fixed;z-index:40;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-top:35px;background:rgba(0,0,0,.48)}
+.sheet{width:min(100%,700px);max-height:92vh;overflow-y:auto;padding:22px 18px calc(25px + env(safe-area-inset-bottom));background:var(--paper);color:var(--text);border-radius:25px 25px 0 0;animation:slideUp .25s ease}
+.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:22px}
+.sheet-head h2{margin:2px 0 0;font-size:24px;overflow-wrap:anywhere}
+.eyebrow{color:var(--muted);font-size:12px}
+.close-btn{background:var(--green-soft);color:var(--green)}
+.sheet label{display:block;margin:15px 0 6px;font-size:14px;font-weight:600}
+.sheet input:not([type=checkbox]):not([type=file]),.sheet textarea,.sheet select{width:100%;min-height:45px;padding:11px 13px;border:1px solid var(--border);border-radius:12px;outline:none;background:var(--cream);color:var(--text)}
+.sheet textarea{resize:vertical;line-height:1.8}
+.sheet input:focus,.sheet textarea:focus,.sheet select:focus{border-color:var(--green)}
+.row{display:flex;align-items:center;gap:10px;margin-top:16px}
+.row>*{min-width:0}
+.row input{flex:1}
+.wrap{flex-wrap:wrap}
+.btn,.danger-btn{min-height:44px;padding:10px 17px;border:0;border-radius:12px;background:var(--green);color:#fff;font-weight:600}
+.btn:active,.danger-btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--green-soft);color:var(--green)}
+.danger-btn{background:#f8e8e5;color:var(--danger)}
+.full{width:100%;margin-top:10px}
+.reader-sheet{min-height:55vh}
+.reader-meta{margin:-8px 0 20px;color:var(--muted);font-size:12px}
+.reader-body{min-height:150px;padding:5px 0 20px;font-size:17px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+.reader-actions{flex-wrap:wrap;border-top:1px solid var(--border);padding-top:15px}
+.sheet h3{margin:25px 0 12px;font-size:17px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0;border-bottom:1px solid var(--border)}
+.setting-row strong,.setting-row small{display:block}
+.setting-row small{color:var(--muted);font-size:12px}
+.setting-row select{width:auto!important;max-width:150px}
+.switch{position:relative;width:48px;height:27px;margin:0!important;flex:0 0 48px}
+.switch input{width:0;height:0;opacity:0}
+.switch span{position:absolute;inset:0;border-radius:30px;background:#cbd2cc;transition:.2s}
+.switch span::before{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+span{background:var(--green)}
+.switch input:checked+span::before{transform:translateX(21px)}
+.hint,.backup-date{color:var(--muted);font-size:12px;line-height:1.7}
+.cat-list{padding:0;list-style:none}
+.cat-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:7px;background:var(--cream);border-radius:11px}
+.cat-list button{border:0;background:transparent;color:var(--danger);font-size:18px}
+.toast{position:fixed;z-index:60;right:15px;bottom:90px;left:15px;max-width:500px;margin:auto;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:13px;background:var(--green-dark);color:#fff;box-shadow:var(--shadow);opacity:0;pointer-events:none;transform:translateY(15px);transition:.25s}
+.toast.show{opacity:1;pointer-events:auto;transform:translateY(0)}
+.toast button{border:0;background:transparent;color:#d9f0dc;font-weight:700}
+body.reading-mode .reader-body{font-size:20px;line-height:2.2;letter-spacing:.2px}
+body.reading-mode .reader-sheet{max-width:760px;padding-left:24px;padding-right:24px}
+body.dark{--green:#173f34;--green-dark:#102f27;--green-soft:#243f35;--cream:#111a16;--paper:#1b2821;--text:#e8eee9;--muted:#a2b0a7;--border:#34453b;--shadow:0 8px 25px rgba(0,0,0,.2)}
+body.dark .top{background:#153c32}
+body.dark .bottom-nav{background:#1b2821}
+body.dark .note-category{background:#243f35;color:#c7e6d2}
+body.dark .drawer-link.active{background:#243f35}
+body.dark .sheet input:not([type=checkbox]):not([type=file]),body.dark .sheet textarea,body.dark .sheet select{background:#142019;color:var(--text);border-color:var(--border)}
+body.dark .cat-list li{background:#142019}
+body.dark .btn.ghost,body.dark .close-btn{background:#243f35;color:#d4e9db}
+body.dark .btn:not(.ghost){background:#2a7a64}
+body.dark .danger-btn{background:#3a2522}
+@keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes slideUp{from{transform:translateY(35px);opacity:.7}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (min-width:650px){.top{padding-left:max(20px,calc((100% - 760px)/2));padding-right:max(20px,calc((100% - 760px)/2))}.sheet-wrap{align-items:center;padding:20px}.sheet{border-radius:25px;max-height:88vh}.bottom-nav{left:50%;width:min(100%,760px);transform:translateX(-50%);border-radius:17px 17px 0 0}}
+</style>
 </head>
 <body>
-
 <header class="top">
   <div class="top-row">
     <button class="icon-btn" id="menuBtn" aria-label="মেনু">☰</button>
@@ -19,29 +135,20 @@
   <div class="chips" id="chips"></div>
 </header>
 
-<!-- বাম পাশের মেনু -->
 <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
 <aside class="drawer" id="drawer">
   <div class="drawer-brand">
     <div class="brand-mark">আ</div>
-    <div>
-      <strong>আমার সংগ্রহ</strong>
-      <small>ব্যক্তিগত ডিজিটাল লাইব্রেরি</small>
-    </div>
+    <div><strong>আমার সংগ্রহ</strong><small>ব্যক্তিগত ডিজিটাল লাইব্রেরি</small></div>
     <button class="icon-btn" id="closeDrawer">✕</button>
   </div>
-
   <nav class="drawer-nav">
     <button data-page="home" class="drawer-link active">⌂ হোম</button>
     <button data-page="favorites" class="drawer-link">♡ পছন্দের</button>
     <button data-page="categories" class="drawer-link">▤ ক্যাটাগরি</button>
     <div class="drawer-divider"></div>
-    <button data-page="literary" class="drawer-link special">
-      ✒ সাহিত্য ব্যক্তিত্ব <small>স্থায়ী</small>
-    </button>
-    <button data-page="saimum" class="drawer-link special">
-      ♫ সাইমুম গ্যালারি <small>স্থায়ী</small>
-    </button>
+    <button data-page="literary" class="drawer-link special">✒ সাহিত্য ব্যক্তিত্ব <small>স্থায়ী</small></button>
+    <button data-page="saimum" class="drawer-link special">♫ সাইমুম গ্যালারি <small>স্থায়ী</small></button>
   </nav>
   <div class="drawer-foot">আপনার লেখা, আপনার সংগ্রহ।</div>
 </aside>
@@ -50,7 +157,6 @@
 
 <button class="fab" id="addBtn" aria-label="নতুন লেখা">＋</button>
 
-<!-- নিচের নেভিগেশন -->
 <nav class="bottom-nav">
   <button data-page="home" class="bottom-link active">⌂<small>হোম</small></button>
   <button data-page="favorites" class="bottom-link">♡<small>পছন্দের</small></button>
@@ -58,26 +164,18 @@
   <button data-page="saimum" class="bottom-link">♫<small>গ্যালারি</small></button>
 </nav>
 
-<!-- লেখা যোগ ও সম্পাদনা -->
 <div class="sheet-wrap" id="editorWrap" hidden>
   <div class="sheet">
     <div class="sheet-head">
-      <div>
-        <small class="eyebrow">আপনার সংগ্রহ</small>
-        <h2 id="editorTitle">নতুন লেখা</h2>
-      </div>
+      <div><small class="eyebrow">আপনার সংগ্রহ</small><h2 id="editorTitle">নতুন লেখা</h2></div>
       <button class="icon-btn close-btn" data-close="editorWrap">✕</button>
     </div>
-
     <label for="fTitle">শিরোনাম</label>
     <input id="fTitle" type="text" placeholder="শিরোনাম লিখুন" maxlength="120">
-
     <label for="fCat">ক্যাটাগরি</label>
     <select id="fCat"></select>
-
     <label for="fBody">লেখা</label>
     <textarea id="fBody" placeholder="এখানে লিখুন…" rows="10"></textarea>
-
     <div class="row">
       <button class="btn ghost" id="cancelEdit">বাতিল</button>
       <button class="btn" id="saveBtn">সংরক্ষণ করুন</button>
@@ -85,20 +183,14 @@
   </div>
 </div>
 
-<!-- লেখা পড়ার পেজ -->
 <div class="sheet-wrap" id="readerWrap" hidden>
   <div class="sheet reader-sheet">
     <div class="sheet-head">
-      <div>
-        <small class="eyebrow" id="readerCat">সংগ্রহ</small>
-        <h2 id="readerTitle">শিরোনাম</h2>
-      </div>
+      <div><small class="eyebrow" id="readerCat">সংগ্রহ</small><h2 id="readerTitle">শিরোনাম</h2></div>
       <button class="icon-btn close-btn" data-close="readerWrap">✕</button>
     </div>
-
     <div class="reader-meta" id="readerDate"></div>
     <article class="reader-body" id="readerBody"></article>
-
     <div class="row reader-actions">
       <button class="btn ghost" id="readerFav">♡ পছন্দ</button>
       <button class="btn ghost" id="readerEdit">সম্পাদনা</button>
@@ -107,88 +199,145 @@
   </div>
 </div>
 
-<!-- সেটিংস -->
 <div class="sheet-wrap" id="settingsWrap" hidden>
   <div class="sheet">
     <div class="sheet-head">
-      <div>
-        <small class="eyebrow">ব্যক্তিগত পছন্দ</small>
-        <h2>সেটিংস</h2>
-      </div>
+      <div><small class="eyebrow">ব্যক্তিগত পছন্দ</small><h2>সেটিংস</h2></div>
       <button class="icon-btn close-btn" data-close="settingsWrap">✕</button>
     </div>
-
     <h3>দেখার ধরন</h3>
-
     <div class="setting-row">
-      <div>
-        <strong>থিম</strong>
-        <small>দিন বা রাতের উপযোগী রং</small>
-      </div>
+      <div><strong>থিম</strong><small>দিন বা রাতের উপযোগী রং</small></div>
       <select id="themeSelect">
         <option value="light">Light Mode</option>
         <option value="dark">Dark Mode</option>
         <option value="system">System Default</option>
       </select>
     </div>
-
     <div class="setting-row">
-      <div>
-        <strong>পড়ার মোড</strong>
-        <small>আরামদায়কভাবে লেখা পড়ুন</small>
-      </div>
-      <label class="switch">
-        <input type="checkbox" id="readingToggle">
-        <span></span>
-      </label>
+      <div><strong>পড়ার মোড</strong><small>আরামদায়কভাবে লেখা পড়ুন</small></div>
+      <label class="switch"><input type="checkbox" id="readingToggle"><span></span></label>
     </div>
-
     <h3>ক্যাটাগরি পরিচালনা</h3>
     <div class="row">
       <input id="newCat" type="text" placeholder="নতুন ক্যাটাগরির নাম" maxlength="30">
       <button class="btn" id="addCat">যোগ করুন</button>
     </div>
     <ul class="cat-list" id="catList"></ul>
-
     <h3>ব্যাকআপ ও রিস্টোর</h3>
     <p class="hint">আপনার তথ্য ফোনেই থাকবে। নিরাপদ স্থানে JSON ব্যাকআপ রাখুন।</p>
-
-    <p class="backup-date" id="backupDate">
-      সর্বশেষ ব্যাকআপ: এখনো নেওয়া হয়নি
-    </p>
-
+    <p class="backup-date" id="backupDate">সর্বশেষ ব্যাকআপ: এখনো নেওয়া হয়নি</p>
     <div class="row wrap">
       <button class="btn" id="backupBtn">JSON ব্যাকআপ নিন</button>
       <button class="btn ghost" id="copyBtn">ব্যাকআপ কপি</button>
     </div>
-
     <div class="row wrap">
       <button class="btn ghost" id="restoreBtn">JSON ফাইল থেকে ফিরিয়ে আনুন</button>
       <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     </div>
-
     <label for="restoreMode">রিস্টোরের ধরন</label>
     <select id="restoreMode">
       <option value="replace">বর্তমান তথ্য প্রতিস্থাপন</option>
       <option value="merge">বর্তমান তথ্যের সঙ্গে যোগ</option>
     </select>
-
     <textarea id="pasteBox" rows="3" placeholder="JSON ব্যাকআপ এখানে পেস্ট করুন"></textarea>
     <button class="btn ghost full" id="pasteRestore">পেস্ট করা ব্যাকআপ রিস্টোর করুন</button>
-
-    <p class="hint">
-      সাহিত্য ব্যক্তিত্ব ও সাইমুম গ্যালারি স্থায়ী বিভাগ।
-      সাধারণ ডিলিট অপশন দিয়ে সরানো যাবে না।
-    </p>
+    <p class="hint">সাহিত্য ব্যক্তিত্ব ও সাইমুম গ্যালারি স্থায়ী বিভাগ। সাধারণ ডিলিট অপশন দিয়ে সরানো যাবে না।</p>
   </div>
 </div>
 
-<!-- Undo সহ বার্তা -->
 <div class="toast" id="toast" role="status">
   <span id="toastText"></span>
   <button id="undoBtn" hidden>ফিরিয়ে আনুন</button>
 </div>
+<script>
+"use strict";
 
-<script src="script.js"></script>
-</body>
-</html>
+/* =====================================================
+   আমার সংগ্রহ — ব্যক্তিগত অফলাইন লেখা সংরক্ষণ অ্যাপ
+   Storage Key: amar-songroho-v1 (অপরিবর্তিত)
+===================================================== */
+(() => {
+  const STORAGE_KEY = "amar-songroho-v1";
+  const ALL = "সব";
+  const LITERARY = "সাহিত্য ব্যক্তিত্ব";
+  const SAIMUM = "সাইমুম গ্যালারি";
+  const FALLBACK_CAT = "অন্যান্য";
+  const PERMANENT = [LITERARY, SAIMUM];
+  const DEFAULT_CATS = ["কবিতা", "গল্প", "ব্যক্তিগত", "ইসলামিক", FALLBACK_CAT, LITERARY, SAIMUM];
+  const THEMES = ["light", "dark", "system"];
+
+  /* ---------- DOM ---------- */
+  const $ = id => document.getElementById(id);
+  const list = $("list"), search = $("search"), chips = $("chips");
+  const editorWrap = $("editorWrap"), readerWrap = $("readerWrap"), settingsWrap = $("settingsWrap");
+  const drawer = $("drawer"), drawerBackdrop = $("drawerBackdrop");
+  const toastEl = $("toast"), undoBtn = $("undoBtn");
+  const sheets = [editorWrap, readerWrap, settingsWrap];
+
+  /* ---------- Helpers ---------- */
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nowISO = () => new Date().toISOString();
+  const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const validDate = v => v != null && v !== "" && !Number.isNaN(new Date(v).getTime());
+  const stamp = v => (validDate(v) ? new Date(v).getTime() : 0);
+  const bn = n => Number(n).toLocaleString("bn-BD");
+  const fmtDate = v => validDate(v)
+    ? new Date(v).toLocaleDateString("bn-BD", { year: "numeric", month: "short", day: "numeric" }) : "";
+  const fmtDateTime = v => validDate(v)
+    ? new Date(v).toLocaleString("bn-BD", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const shorten = (s, n = 28) => {
+    const t = String(s || "").trim() || "শিরোনামহীন";
+    return t.length > n ? t.slice(0, n) + "…" : t;
+  };
+  const sortNotes = notes => [...notes].sort((a, b) => stamp(b.updated) - stamp(a.updated));
+
+  /* ---------- Data ---------- */
+  function cleanCats(arr) {
+    const out = [];
+    (Array.isArray(arr) ? arr : []).forEach(c => {
+      const name = typeof c === "string" ? c.trim().replace(/\s+/g, " ") : "";
+      if (name && name !== ALL && !out.includes(name)) out.push(name);
+    });
+    return out;
+  }
+
+  function normalizeNote(n) {
+    if (!n || typeof n !== "object") return null;
+    const created = validDate(n.created) ? n.created : (validDate(n.updated) ? n.updated : nowISO());
+    const updated = validDate(n.updated) ? n.updated : created;
+    const cat = typeof n.cat === "string" && n.cat.trim() ? n.cat.trim() : FALLBACK_CAT;
+    return {
+      id: n.id != null && String(n.id) ? String(n.id) : makeId(),
+      title: String(n.title ?? ""),
+      body: String(n.body ?? ""),
+      cat,
+      fav: Boolean(n.fav),
+      created,
+      updated
+    };
+  }
+
+  function ensureCategories(d) {
+    PERMANENT.concat(d.notes.map(n => n.cat)).forEach(c => {
+      if (c && !d.cats.includes(c)) d.cats.push(c);
+    });
+  }
+
+  function normalizeData(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const notes = [], seen = new Set();
+    (Array.isArray(src.notes) ? src.notes : []).forEach(r => {
+      const n = normalizeNote(r);
+      if (!n) return;
+      if (seen.has(n.id)) n.id = makeId();
+      seen.add(n.id);
+      notes.push(n);
+    });
+    const cats = cleanCats(Array.isArray(src.cats) && src.cats.length ? src.cats : DEFAULT_CATS);
+    const d = {
+      notes,
+      cats,
+      lastBackup: validDate(src.lastBackup) ? src.lastBackup : null,
+      theme: THEMES.includes(src.theme) ? src.theme : "l
