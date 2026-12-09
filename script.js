@@ -793,21 +793,9 @@ $("addCat").addEventListener("click", () => {
 
   if (data.cats.includes(name) ||
       PERMANENT_CATEGORIES.includes(name)) {
-    showToast("এই ক্যাটাগরি আগে থেকেই আছে।");
-    return;
-  }
-
-  data.cats.push(name);
-  $("newCat").value = "";
-
-  saveData();
-  populateCategorySelect();
-  renderCategories();
-  showToast("নতুন ক্যাটাগরি যোগ হয়েছে।");
-});
-
+    
 /* =====================================
-   LITERARY PERSONALITIES
+   সাহিত্য ব্যক্তিত্ব
 ===================================== */
 
 const literaryPeople = [
@@ -816,27 +804,21 @@ const literaryPeople = [
     name: "আমার পরিচয়",
     subtitle: "নিজের কথা ও নিজের লেখা",
     icon: "✒",
-    description: "এখানে নিজের ছবি, পরিচয়, জীবনী এবং নির্বাচিত লেখাগুলো সাজিয়ে রাখতে পারবেন।",
-    image: "",
-    searchText: "নিজের পরিচয় আমার ছবি জীবনী"
+    description: "এখানে নিজের পরিচয়, জীবনী এবং নির্বাচিত লেখাগুলো সাজিয়ে রাখতে পারবেন।"
   },
   {
     id: "nazrul",
     name: "কাজী নজরুল ইসলাম",
     subtitle: "বিদ্রোহী কবি",
     icon: "📖",
-    description: "বাংলা সাহিত্যের অন্যতম প্রধান কবি, সংগীতজ্ঞ ও সাহিত্যিক। তাঁর জীবন ও সাহিত্যকর্ম সম্পর্কে তথ্য এবং আপনার সংগ্রহ করা লেখা এখানে সাজিয়ে রাখতে পারবেন।",
-    image: "",
-    searchText: "কাজী নজরুল ইসলাম বিদ্রোহী কবি"
+    description: "বাংলা সাহিত্যের অন্যতম প্রধান কবি, সংগীতজ্ঞ ও সাহিত্যিক।"
   },
   {
     id: "hadi",
     name: "শহীদ শরীফ ওসমান হাদি",
     subtitle: "স্মৃতি ও নির্বাচিত লেখা",
     icon: "🖋",
-    description: "তাঁর সম্পর্কে তথ্য, স্মৃতিচারণ ও আপনার সংরক্ষিত লেখা এখানে সাজিয়ে রাখতে পারবেন।",
-    image: "",
-    searchText: "শরীফ ওসমান হাদি"
+    description: "তাঁর সম্পর্কে তথ্য, স্মৃতিচারণ ও সংরক্ষিত লেখা এখানে সাজিয়ে রাখতে পারবেন।"
   }
 ];
 
@@ -844,9 +826,8 @@ function renderLiterary() {
   const term = search.value.trim().toLowerCase();
 
   const people = literaryPeople.filter(person =>
-    `${person.name} ${person.subtitle} ${person.description} ${person.searchText}`
-      .toLowerCase()
-      .includes(term)
+    `${person.name} ${person.subtitle} ${person.description}`
+      .toLowerCase().includes(term)
   );
 
   list.innerHTML = `
@@ -856,6 +837,310 @@ function renderLiterary() {
     </div>
 
     ${people.map(person => `
-      <article class="note-card">
-        <div class="row" style="margin-top:0;align-items:center">
-          <div s
+      <article class="note-card person-card"
+        data-person="${person.id}">
+        <div class="row" style="margin-top:0">
+          <strong style="font-size:25px">${person.icon}</strong>
+          <div>
+            <h3>${escapeHTML(person.name)}</h3>
+            <span class="hint">${escapeHTML(person.subtitle)}</span>
+          </div>
+        </div>
+        <p>${escapeHTML(person.description)}</p>
+        <span class="hint">বিস্তারিত দেখতে চাপ দিন →</span>
+      </article>
+    `).join("")}
+
+    ${people.length ? "" : emptyState("কোনো তথ্য পাওয়া যায়নি")}
+  `;
+
+  list.querySelectorAll("[data-person]").forEach(card => {
+    card.addEventListener("click", () => {
+      openPerson(card.dataset.person);
+    });
+  });
+}
+
+function openPerson(id) {
+  const person = literaryPeople.find(item => item.id === id);
+  if (!person) return;
+
+  const notes = data.notes.filter(note =>
+    note.cat === "সাহিত্য ব্যক্তিত্ব" &&
+    (note.title || "").startsWith(`[${id}]`)
+  );
+
+  list.innerHTML = `
+    <button class="btn ghost" id="backPeople">← ফিরে যান</button>
+
+    <div class="note-card">
+      <div style="font-size:32px">${person.icon}</div>
+      <h2>${escapeHTML(person.name)}</h2>
+      <p>${escapeHTML(person.subtitle)}</p>
+      <p>${escapeHTML(person.description)}</p>
+      <button class="btn" id="addPersonNote">+ নতুন লেখা যোগ করুন</button>
+    </div>
+
+    <div class="section-heading">
+      <h3>সংরক্ষিত লেখা</h3>
+    </div>
+
+    ${notes.length
+      ? notes.map(note => noteCard(note)).join("")
+      : emptyState("এখনো কোনো লেখা যোগ করা হয়নি")
+    }
+  `;
+
+  $("backPeople").addEventListener("click", renderLiterary);
+
+  $("addPersonNote").addEventListener("click", () => {
+    openEditor();
+    $("fTitle").value = `[${id}] `;
+    $("fCat").value = "সাহিত্য ব্যক্তিত্ব";
+  });
+
+  attachNoteEvents();
+}
+
+/* =====================================
+   সাইমুম গ্যালারি
+===================================== */
+
+function renderSaimum() {
+  renderNotes();
+}
+
+/* =====================================
+   বর্তমান পেজ
+===================================== */
+
+function renderCurrentPage() {
+  if (currentPage === "literary") {
+    renderLiterary();
+  } else if (currentPage === "categories") {
+    renderCategories();
+  } else {
+    renderNotes();
+  }
+}
+
+/* =====================================
+   সেটিংস
+===================================== */
+
+$("openSettings").addEventListener("click", () => {
+  closeAllSheets();
+  renderSettingsCategories();
+  $("backupDate").textContent = data.lastBackup
+    ? "সর্বশেষ ব্যাকআপ: " + formatDate(data.lastBackup)
+    : "সর্বশেষ ব্যাকআপ: এখনো নেওয়া হয়নি";
+  settingsWrap.hidden = false;
+});
+
+function renderSettingsCategories() {
+  $("catList").innerHTML = data.cats.map(cat => {
+    const permanent = PERMANENT_CATEGORIES.includes(cat);
+
+    return `
+      <li>
+        <span>${escapeHTML(cat)}</span>
+        ${permanent
+          ? `<small>স্থায়ী</small>`
+          : `<button class="danger-btn"
+              data-setting-remove="${escapeHTML(cat)}">মুছুন</button>`
+        }
+      </li>
+    `;
+  }).join("");
+
+  $("catList").querySelectorAll("[data-setting-remove]")
+    .forEach(button => {
+      button.addEventListener("click", () => {
+        removeCategory(button.dataset.settingRemove);
+        renderSettingsCategories();
+      });
+    });
+}
+
+/* =====================================
+   থিম ও পড়ার মোড
+===================================== */
+
+$("themeSelect").addEventListener("change", () => {
+  data.theme = $("themeSelect").value;
+  saveData();
+  applyTheme();
+});
+
+$("readingToggle").addEventListener("change", () => {
+  data.readingMode = $("readingToggle").checked;
+  saveData();
+  applyTheme();
+});
+
+/* =====================================
+   ব্যাকআপ
+===================================== */
+
+function makeBackup() {
+  return {
+    app: "আমার সংগ্রহ",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data
+  };
+}
+
+function downloadBackup() {
+  data.lastBackup = new Date().toISOString();
+  saveData();
+
+  const json = JSON.stringify(makeBackup(), null, 2);
+  const blob = new Blob([json], {
+    type: "application/json"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "amar-songroho-backup.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+
+  $("backupDate").textContent =
+    "সর্বশেষ ব্যাকআপ: " + formatDate(data.lastBackup);
+
+  showToast("ব্যাকআপ তৈরি হয়েছে।");
+}
+
+$("backupBtn").addEventListener("click", downloadBackup);
+
+$("copyBtn").addEventListener("click", async () => {
+  const json = JSON.stringify(makeBackup(), null, 2);
+
+  try {
+    await navigator.clipboard.writeText(json);
+    showToast("ব্যাকআপ কপি হয়েছে।");
+  } catch (error) {
+    $("pasteBox").value = json;
+    $("pasteBox").focus();
+    showToast("ব্যাকআপটি নিচের ঘরে দেওয়া হয়েছে।");
+  }
+});
+
+/* =====================================
+   রিস্টোর
+===================================== */
+
+function restoreBackup(jsonText) {
+  let parsed;
+
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (error) {
+    showToast("ব্যাকআপ ফাইলটি সঠিক JSON নয়।");
+    return;
+  }
+
+  const restored = parsed.data || parsed;
+
+  if (!restored || !Array.isArray(restored.notes)) {
+    showToast("ব্যাকআপে প্রয়োজনীয় তথ্য পাওয়া যায়নি।");
+    return;
+  }
+
+  if (!confirm("ব্যাকআপ থেকে তথ্য ফিরিয়ে আনতে চান?")) {
+    return;
+  }
+
+  if ($("restoreMode").value === "merge") {
+    const existingIds = new Set(data.notes.map(note => note.id));
+
+    restored.notes.forEach(note => {
+      if (!existingIds.has(note.id)) {
+        data.notes.push(note);
+      }
+    });
+
+    const categories = Array.isArray(restored.cats)
+      ? restored.cats
+      : [];
+
+    data.cats = [...new Set([...data.cats, ...categories])];
+  } else {
+    data.notes = restored.notes;
+    data.cats = Array.isArray(restored.cats)
+      ? restored.cats
+      : [...DEFAULT_CATEGORIES];
+  }
+
+  PERMANENT_CATEGORIES.forEach(cat => {
+    if (!data.cats.includes(cat)) {
+      data.cats.push(cat);
+    }
+  });
+
+  saveData();
+  populateCategorySelect();
+  renderCurrentPage();
+  renderSettingsCategories();
+
+  showToast("ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে।");
+}
+
+$("restoreBtn").addEventListener("click", () => {
+  $("restoreFile").click();
+});
+
+$("restoreFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    restoreBackup(text);
+  } catch (error) {
+    showToast("ফাইল পড়তে সমস্যা হয়েছে।");
+  }
+
+  event.target.value = "";
+});
+
+$("pasteRestore").addEventListener("click", () => {
+  const text = $("pasteBox").value.trim();
+
+  if (!text) {
+    showToast("আগে JSON ব্যাকআপ পেস্ট করুন।");
+    return;
+  }
+
+  restoreBackup(text);
+});
+
+/* =====================================
+   অ্যাপ চালু
+===================================== */
+
+function initializeApp() {
+  PERMANENT_CATEGORIES.forEach(cat => {
+    if (!data.cats.includes(cat)) {
+      data.cats.push(cat);
+    }
+  });
+
+  saveData();
+
+  applyTheme();
+  populateCategorySelect();
+  renderNotes();
+
+  $("addBtn").hidden = false;
+  closeAllSheets();
+}
+
+initializeApp();
+   
