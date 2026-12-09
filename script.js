@@ -793,8 +793,7 @@ $("addCat").addEventListener("click", () => {
 
   if (data.cats.includes(name) ||
       PERMANENT_CATEGORIES.includes(name)) {
-    
-/* =====================================
+    /* =====================================
    সাহিত্য ব্যক্তিত্ব
 ===================================== */
 
